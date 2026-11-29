@@ -45,7 +45,7 @@ export default function Home() {
       localStorage.setItem("audionet_access_token", data.access_token);
       localStorage.setItem("audionet_refresh_token", data.refresh_token);
 
-      window.location.href = "/dashboard";
+      window.location.href = data.account_state && data.account_state !== "active" ? "/estado-de-cuenta" : "/dashboard";
     } catch (err) {
       setError(
         err instanceof Error

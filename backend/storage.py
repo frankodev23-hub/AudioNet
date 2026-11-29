@@ -37,11 +37,12 @@ s3 = boto3.client(
 )
 
 
-def upload_audio(file_path: str, original_filename: str):
+def create_audio_key(original_filename: str):
     extension = Path(original_filename).suffix.lower()
+    return f"audios/{uuid.uuid4()}{extension}"
 
-    object_key = f"audios/{uuid.uuid4()}{extension}"
 
+def upload_audio(file_path: str, object_key: str):
     s3.upload_file(
         file_path,
         R2_BUCKET_NAME,

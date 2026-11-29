@@ -264,7 +264,12 @@ export default function Register() {
 
                   {/* REGISTRAR */}
 
-                  <button
+                  <p className="text-sm text-copy-600">
+                  <Link href="/terminos" className="underline">{t("Términos y condiciones")}</Link>
+                  {" · "}
+                  <Link href="/privacidad" className="underline">{t("Política de privacidad")}</Link>
+                </p>
+                <button
                     type="submit"
                     disabled={loading}
                     className="inline-flex w-full min-h-12 items-center justify-center gap-2 sm:h-13 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg shadow-blue-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
