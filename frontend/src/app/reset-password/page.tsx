@@ -76,8 +76,8 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="mx-auto my-16 max-w-md px-5 text-slate-900">
-      <h1 className="mb-5 flex items-center gap-3 text-3xl font-bold"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon name="key" size={22} /></span>{t("Restablecer contraseña")}</h1>
+    <main className="mx-auto my-16 max-w-md px-5 text-copy-900">
+      <h1 className="mb-5 flex items-center gap-3 text-3xl font-bold"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-tint-indigo-50 text-copy-indigo-700"><Icon name="key" size={22} /></span>{t("Restablecer contraseña")}</h1>
       {state === "loading" && <p>{t("Verificando el enlace…")}</p>}
       {state === "invalid" && <p>{t("El enlace está vencido o es inválido. Solicita uno nuevo al equipo de AudioNet.")}</p>}
       {state === "done" && <p>{t("Contraseña actualizada.")} <a className="underline" href="/">{t("Iniciar sesión")}</a></p>}
@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
           </button>
         </form>
       )}
-      {error && <p className="audionet-feedback mt-4 bg-red-50 text-red-700" role="alert">{t(error)}</p>}
+      {error && <p className="audionet-feedback mt-4 bg-tint-red-50 text-copy-red-700" role="alert">{t(error)}</p>}
     </main>
   );
 }

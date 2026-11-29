@@ -3,11 +3,145 @@
 :root {
   --background: #f5f7fb;
   --foreground: #17233d;
+  --collection-ink: #101c36;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --background: #0d1525;
+  --foreground: #e8edf7;
+  --collection-ink: #f1f5ff;
+  --tooltip-background: #354462;
+  color-scheme: dark;
+  --audionet-copy-400: #aab8cc;
+  --audionet-copy-500: #aab8cc;
+  --audionet-copy-600: #becade;
+  --audionet-copy-700: #d1daea;
+  --audionet-copy-800: #dee6f4;
+  --audionet-copy-900: #ebf0f9;
+  --audionet-copy-950: #f1f5ff;
+  --audionet-copy-amber-600: #ffd08a;
+  --audionet-copy-amber-700: #ffd08a;
+  --audionet-copy-amber-900: #ffd08a;
+  --audionet-copy-blue-600: #a2c8ff;
+  --audionet-copy-blue-800: #a2c8ff;
+  --audionet-copy-emerald-600: #7de3b8;
+  --audionet-copy-emerald-700: #7de3b8;
+  --audionet-copy-emerald-800: #7de3b8;
+  --audionet-copy-green-600: #7de3a4;
+  --audionet-copy-green-700: #7de3a4;
+  --audionet-copy-indigo-600: #b8b7ff;
+  --audionet-copy-indigo-700: #b8b7ff;
+  --audionet-copy-indigo-800: #b8b7ff;
+  --audionet-copy-indigo-900: #b8b7ff;
+  --audionet-copy-indigo-950: #b8b7ff;
+  --audionet-copy-red-600: #ff9ba6;
+  --audionet-copy-red-700: #ff9ba6;
+  --audionet-copy-red-800: #ff9ba6;
+  --audionet-copy-red-900: #ff9ba6;
+  --audionet-copy-rose-800: #ff9baf;
+  --audionet-copy-teal-700: #7fe1d8;
+  --audionet-edge-amber-100: #56412a;
+  --audionet-edge-emerald-100: #234a3d;
+  --audionet-edge-emerald-200: #315d4d;
+  --audionet-edge-indigo-100: #303658;
+  --audionet-edge-indigo-200: #404778;
+  --audionet-edge-indigo-300: #545e96;
+  --audionet-edge-red-100: #512a39;
+  --audionet-edge-red-200: #6d3548;
+  --audionet-edge-slate-100: #253149;
+  --audionet-edge-slate-200: #303e57;
+  --audionet-ink: #e8edf7;
+  --audionet-library: #111a2b;
+  --audionet-page: #0d1525;
+  --audionet-promo: #25204a;
+  --audionet-quiet: #111a2b;
+  --audionet-subtle: #182235;
+  --audionet-surface: #151e31;
+  --audionet-tint-amber-200: #614420;
+  --audionet-tint-amber-50: #33291e;
+  --audionet-tint-blue-100: #192f51;
+  --audionet-tint-emerald-100: #1a3930;
+  --audionet-tint-emerald-50: #132d2a;
+  --audionet-tint-green-100: #1a3930;
+  --audionet-tint-green-50: #132d2a;
+  --audionet-tint-indigo-100: #262c52;
+  --audionet-tint-indigo-200: #313861;
+  --audionet-tint-indigo-50: #1b2343;
+  --audionet-tint-red-100: #412131;
+  --audionet-tint-red-50: #331d2a;
+  --audionet-tint-rose-100: #412131;
+  --audionet-tint-slate-100: #1d283c;
+  --audionet-tint-slate-200: #26344c;
+  --audionet-tint-slate-50: #111a2b;
+  --audionet-tint-violet-50: #211c3d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-copy-400: var(--audionet-copy-400, var(--color-slate-400));
+  --color-copy-500: var(--audionet-copy-500, var(--color-slate-500));
+  --color-copy-600: var(--audionet-copy-600, var(--color-slate-600));
+  --color-copy-700: var(--audionet-copy-700, var(--color-slate-700));
+  --color-copy-800: var(--audionet-copy-800, var(--color-slate-800));
+  --color-copy-900: var(--audionet-copy-900, var(--color-slate-900));
+  --color-copy-950: var(--audionet-copy-950, var(--color-slate-950));
+  --color-copy-amber-600: var(--audionet-copy-amber-600, var(--color-amber-600));
+  --color-copy-amber-700: var(--audionet-copy-amber-700, var(--color-amber-700));
+  --color-copy-amber-900: var(--audionet-copy-amber-900, var(--color-amber-900));
+  --color-copy-blue-600: var(--audionet-copy-blue-600, var(--color-blue-600));
+  --color-copy-blue-800: var(--audionet-copy-blue-800, var(--color-blue-800));
+  --color-copy-emerald-600: var(--audionet-copy-emerald-600, var(--color-emerald-600));
+  --color-copy-emerald-700: var(--audionet-copy-emerald-700, var(--color-emerald-700));
+  --color-copy-emerald-800: var(--audionet-copy-emerald-800, var(--color-emerald-800));
+  --color-copy-green-600: var(--audionet-copy-green-600, var(--color-green-600));
+  --color-copy-green-700: var(--audionet-copy-green-700, var(--color-green-700));
+  --color-copy-indigo-600: var(--audionet-copy-indigo-600, var(--color-indigo-600));
+  --color-copy-indigo-700: var(--audionet-copy-indigo-700, var(--color-indigo-700));
+  --color-copy-indigo-800: var(--audionet-copy-indigo-800, var(--color-indigo-800));
+  --color-copy-indigo-900: var(--audionet-copy-indigo-900, var(--color-indigo-900));
+  --color-copy-indigo-950: var(--audionet-copy-indigo-950, var(--color-indigo-950));
+  --color-copy-red-600: var(--audionet-copy-red-600, var(--color-red-600));
+  --color-copy-red-700: var(--audionet-copy-red-700, var(--color-red-700));
+  --color-copy-red-800: var(--audionet-copy-red-800, var(--color-red-800));
+  --color-copy-red-900: var(--audionet-copy-red-900, var(--color-red-900));
+  --color-copy-rose-800: var(--audionet-copy-rose-800, var(--color-rose-800));
+  --color-copy-teal-700: var(--audionet-copy-teal-700, var(--color-teal-700));
+  --color-edge-amber-100: var(--audionet-edge-amber-100, var(--color-amber-100));
+  --color-edge-emerald-100: var(--audionet-edge-emerald-100, var(--color-emerald-100));
+  --color-edge-emerald-200: var(--audionet-edge-emerald-200, var(--color-emerald-200));
+  --color-edge-indigo-100: var(--audionet-edge-indigo-100, var(--color-indigo-100));
+  --color-edge-indigo-200: var(--audionet-edge-indigo-200, var(--color-indigo-200));
+  --color-edge-indigo-300: var(--audionet-edge-indigo-300, var(--color-indigo-300));
+  --color-edge-red-100: var(--audionet-edge-red-100, var(--color-red-100));
+  --color-edge-red-200: var(--audionet-edge-red-200, var(--color-red-200));
+  --color-edge-slate-100: var(--audionet-edge-slate-100, var(--color-slate-100));
+  --color-edge-slate-200: var(--audionet-edge-slate-200, var(--color-slate-200));
+  --color-ink: var(--audionet-ink, #101c36);
+  --color-library: var(--audionet-library, #fafbfe);
+  --color-page: var(--audionet-page, #f6f7fb);
+  --color-promo: var(--audionet-promo, #eee9ff);
+  --color-quiet: var(--audionet-quiet, #f8f9fc);
+  --color-subtle: var(--audionet-subtle, #fcfcfe);
+  --color-surface: var(--audionet-surface, #fff);
+  --color-tint-amber-200: var(--audionet-tint-amber-200, var(--color-amber-200));
+  --color-tint-amber-50: var(--audionet-tint-amber-50, var(--color-amber-50));
+  --color-tint-blue-100: var(--audionet-tint-blue-100, var(--color-blue-100));
+  --color-tint-emerald-100: var(--audionet-tint-emerald-100, var(--color-emerald-100));
+  --color-tint-emerald-50: var(--audionet-tint-emerald-50, var(--color-emerald-50));
+  --color-tint-green-100: var(--audionet-tint-green-100, var(--color-green-100));
+  --color-tint-green-50: var(--audionet-tint-green-50, var(--color-green-50));
+  --color-tint-indigo-100: var(--audionet-tint-indigo-100, var(--color-indigo-100));
+  --color-tint-indigo-200: var(--audionet-tint-indigo-200, var(--color-indigo-200));
+  --color-tint-indigo-50: var(--audionet-tint-indigo-50, var(--color-indigo-50));
+  --color-tint-red-100: var(--audionet-tint-red-100, var(--color-red-100));
+  --color-tint-red-50: var(--audionet-tint-red-50, var(--color-red-50));
+  --color-tint-rose-100: var(--audionet-tint-rose-100, var(--color-rose-100));
+  --color-tint-slate-100: var(--audionet-tint-slate-100, var(--color-slate-100));
+  --color-tint-slate-200: var(--audionet-tint-slate-200, var(--color-slate-200));
+  --color-tint-slate-50: var(--audionet-tint-slate-50, var(--color-slate-50));
+  --color-tint-violet-50: var(--audionet-tint-violet-50, var(--color-violet-50));
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -100,9 +234,10 @@ svg {
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 1.25rem;
-  border: 1px solid #e0e7ff;
+  border: 1px solid var(--audionet-edge-indigo-100, #e0e7ff);
   border-radius: 1.25rem;
-  background: white;
+  background: var(--audionet-surface, white);
+  color: var(--foreground);
   box-shadow: 0 24px 70px rgb(15 23 42 / 24%);
   font-family: var(--font-geist-sans), Arial, sans-serif;
 }
@@ -132,7 +267,7 @@ svg {
   width: max-content;
   pointer-events: none;
   border-radius: 0.55rem;
-  background: #17233d;
+  background: var(--tooltip-background, #17233d);
   color: white;
   padding: 0.4rem 0.65rem;
   box-shadow: 0 5px 16px rgb(15 23 42 / 20%);
@@ -154,9 +289,40 @@ svg {
   animation: audionet-panel-in 150ms ease-out both;
 }
 
+.audionet-preferences-loading {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  place-items: center;
+  padding: 1rem;
+  background: #101827;
+  color: #eef2ff;
+}
+
+:root[data-preferences-loading] {
+  overflow: hidden;
+  background: #101827;
+}
+
+:root[data-preferences-loading] .audionet-preferences-loading { display: grid; }
+:root[data-preferences-loading] .audionet-app { visibility: hidden; }
+
+.audionet-preferences-spinner {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-inline: auto;
+  border: 2px solid #526280;
+  border-top-color: #d4ceff;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 
+  .audionet-preferences-spinner,
   .audionet-page,
   .audionet-dialog[open],
   .audionet-dialog::backdrop,

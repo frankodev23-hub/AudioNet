@@ -107,7 +107,7 @@ export default function ExportPreviewPages({ paragraphs, margin, bottomMargin, s
     <div className="mx-auto grid max-w-xl gap-4">
       {pages.map((lines, pageIndex) => (
         <article key={pageIndex} aria-label={`${pageLabel} ${pageIndex + 1}`}
-          className="relative aspect-[17/22] w-full overflow-hidden rounded-sm border border-slate-200 bg-white shadow-sm [container-type:inline-size]">
+          className="relative aspect-[17/22] w-full overflow-hidden rounded-sm border border-slate-200 bg-white text-[#17233d] shadow-sm [container-type:inline-size]">
           {lines.map(({ paragraph, text, indent, top, justify }, index) => {
             const style: CSSProperties = {
               top: scale(top), left: scale(margin + indent), right: scale(margin),

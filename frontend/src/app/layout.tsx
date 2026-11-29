@@ -13,7 +13,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="es" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            if (localStorage.getItem("audionet_access_token") ||
+                localStorage.getItem("audionet_theme") === "dark" ||
+                (localStorage.getItem("audionet_locale") ||
+                  (navigator.language.toLowerCase().startsWith("es") ? "es" : "en")) === "en") {
+              document.documentElement.dataset.preferencesLoading = "";
+            }
+          } catch {}
+        ` }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <LanguageProvider>{children}</LanguageProvider>
       </body>

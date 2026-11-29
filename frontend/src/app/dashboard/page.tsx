@@ -407,19 +407,19 @@ export default function DashboardPage() {
     return new Date(date).toLocaleDateString(locale === "en" ? "en-US" : "es-ES", { day: "2-digit", month: "short", year: "numeric" });
   }
   function getStatus(item: Transcription): { label: string; className: string; icon: IconName } {
-    if (item.status === "completed") return { label: t("Completado"), className: "bg-emerald-50 text-emerald-700 border-emerald-100", icon: "check" };
-    if (item.status === "processing") return { label: t("Procesando"), className: "bg-amber-50 text-amber-700 border-amber-100", icon: "clock" };
-    return { label: t("Error"), className: "bg-red-50 text-red-700 border-red-100", icon: "alert" };
+    if (item.status === "completed") return { label: t("Completado"), className: "bg-tint-emerald-50 text-copy-emerald-700 border-edge-emerald-100", icon: "check" };
+    if (item.status === "processing") return { label: t("Procesando"), className: "bg-tint-amber-50 text-copy-amber-700 border-edge-amber-100", icon: "clock" };
+    return { label: t("Error"), className: "bg-tint-red-50 text-copy-red-700 border-edge-red-100", icon: "alert" };
   }
 
   const completed = transcriptions.filter((x) => x.status === "completed").length;
   const processing = transcriptions.filter((x) => x.status === "processing").length;
   const failed = transcriptions.filter((x) => x.status === "failed").length;
   const transcriptionStats: { label: string; value: number; color: string; bg: string; icon: IconName }[] = [
-    { label: "Total de audios", value: transcriptions.length, color: "text-indigo-600", bg: "bg-indigo-50", icon: "wave" },
-    { label: "Completados", value: completed, color: "text-emerald-600", bg: "bg-emerald-50", icon: "check" },
-    { label: "En proceso", value: processing, color: "text-amber-600", bg: "bg-amber-50", icon: "clock" },
-    { label: "Con errores", value: failed, color: "text-red-600", bg: "bg-red-50", icon: "alert" },
+    { label: "Total de audios", value: transcriptions.length, color: "text-copy-indigo-600", bg: "bg-tint-indigo-50", icon: "wave" },
+    { label: "Completados", value: completed, color: "text-copy-emerald-600", bg: "bg-tint-emerald-50", icon: "check" },
+    { label: "En proceso", value: processing, color: "text-copy-amber-600", bg: "bg-tint-amber-50", icon: "clock" },
+    { label: "Con errores", value: failed, color: "text-copy-red-600", bg: "bg-tint-red-50", icon: "alert" },
   ];
 
   const groupType = viewMode !== "all" && viewMode !== "trash" ? viewMode : null;
@@ -466,27 +466,27 @@ export default function DashboardPage() {
     if (!organizer || organizer.type !== type || organizer.itemId !== itemId) return null;
 
     return (
-      <form onSubmit={createOrganizer} className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
-        <label className="block text-xs font-semibold text-slate-700">
+      <form onSubmit={createOrganizer} className="space-y-2 rounded-xl border border-edge-indigo-100 bg-tint-indigo-50/70 p-3">
+        <label className="block text-xs font-semibold text-copy-700">
           {t("Nombre")}
           <input autoFocus value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={80} required
-            className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" />
+            className="mt-1 min-h-10 w-full rounded-lg border border-edge-slate-200 bg-surface px-2 text-sm" />
         </label>
         {type === "folder" ? (
-          <label className="block text-xs text-slate-600">
+          <label className="block text-xs text-copy-600">
             {t("Descripción (opcional)")}
             <input value={newDescription} onChange={(event) => setNewDescription(event.target.value)}
-              className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm" />
+              className="mt-1 min-h-10 w-full rounded-lg border border-edge-slate-200 bg-surface px-2 text-sm" />
           </label>
         ) : null}
-        <label className="flex items-center gap-2 text-xs text-slate-600">
+        <label className="flex items-center gap-2 text-xs text-copy-600">
           {t("Color")}
           <input type="color" value={newColor} onChange={(event) => setNewColor(event.target.value)} className="h-8 w-10 cursor-pointer" />
         </label>
-        {organizerError && <p role="alert" className="text-xs text-red-700">{t(organizerError)}</p>}
+        {organizerError && <p role="alert" className="text-xs text-copy-red-700">{t(organizerError)}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={creatingOrganizer} className="min-h-9 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white disabled:opacity-50">{t(organizer.editId ? "Guardar cambios" : "Crear")}</button>
-          <button type="button" disabled={creatingOrganizer} onClick={() => setOrganizer(null)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-white">{t("Cancelar")}</button>
+          <button type="button" disabled={creatingOrganizer} onClick={() => setOrganizer(null)} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-copy-600 hover:bg-surface">{t("Cancelar")}</button>
         </div>
       </form>
     );
@@ -495,23 +495,23 @@ export default function DashboardPage() {
   return (
     <>
       <AppHeader accountLabel={user?.email || t(loading ? "Cargando..." : "Usuario")} />
-      <main className="min-h-[calc(100vh-4.25rem)] w-full bg-[#FAFBFE] font-sans text-[#101C36]">
+      <main className="min-h-[calc(100vh-4.25rem)] w-full bg-library font-sans text-ink">
         <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
           <div id="dashboard" className="mb-6">
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("Transcripciones")}</h1>
-            <p className="mt-1 text-sm text-slate-500">{t("Administra tus audios y transcripciones desde un solo lugar.")}</p>
+            <p className="mt-1 text-sm text-copy-500">{t("Administra tus audios y transcripciones desde un solo lugar.")}</p>
           </div>
 
-          {error && <div role="alert" className="audionet-feedback mb-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"><span className="break-words">{t(error)}</span><button type="button" onClick={loadDashboard} disabled={loading} className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 font-semibold hover:bg-red-100 disabled:opacity-50 sm:self-auto"><Icon name="refresh" size={15} />{t("Reintentar")}</button></div>}
-          {message && <div role="status" className="audionet-feedback mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{t(message)}</div>}
+          {error && <div role="alert" className="audionet-feedback mb-4 flex flex-col gap-3 rounded-xl border border-edge-red-200 bg-tint-red-50 px-4 py-3 text-sm text-copy-red-700 sm:flex-row sm:items-center sm:justify-between"><span className="break-words">{t(error)}</span><button type="button" onClick={loadDashboard} disabled={loading} className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 font-semibold hover:bg-tint-red-100 disabled:opacity-50 sm:self-auto"><Icon name="refresh" size={15} />{t("Reintentar")}</button></div>}
+          {message && <div role="status" className="audionet-feedback mb-4 rounded-xl border border-edge-emerald-200 bg-tint-emerald-50 px-4 py-3 text-sm text-copy-emerald-700">{t(message)}</div>}
 
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_224px] xl:grid-cols-[minmax(0,1fr)_248px]">
             <div className="min-w-0 space-y-5">
-              <section className="min-w-0 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-sm sm:p-6">
-                <div className="mb-4 flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Icon name="upload" size={18} /></div><div><h2 className="text-lg font-bold sm:text-xl">{t("Nueva transcripción")}</h2><p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{t("Selecciona un archivo de audio para convertirlo en texto.")}</p></div></div>
+              <section className="min-w-0 rounded-2xl border border-edge-indigo-200 bg-gradient-to-br from-tint-indigo-50 to-surface p-4 shadow-sm sm:p-6">
+                <div className="mb-4 flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint-indigo-50 text-copy-indigo-600"><Icon name="upload" size={18} /></div><div><h2 className="text-lg font-bold sm:text-xl">{t("Nueva transcripción")}</h2><p className="mt-0.5 text-xs text-copy-500 sm:text-sm">{t("Selecciona un archivo de audio para convertirlo en texto.")}</p></div></div>
                 <form onSubmit={handleUpload} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div
-                    className="flex min-w-0 flex-col items-center rounded-xl border border-dashed border-indigo-300 bg-white/70 px-4 py-5 text-center sm:col-span-2"
+                    className="flex min-w-0 flex-col items-center rounded-xl border border-dashed border-edge-indigo-300 bg-surface/70 px-4 py-5 text-center sm:col-span-2"
                     onDragOver={(event) => {
                       event.preventDefault();
                       event.dataTransfer.dropEffect = uploading ? "none" : "copy";
@@ -531,33 +531,33 @@ export default function DashboardPage() {
                       setSelectedFile(file);
                     }}
                   >
-                    <span className="mb-3 text-indigo-600"><Icon name="upload" size={28} /></span>
+                    <span className="mb-3 text-copy-indigo-600"><Icon name="upload" size={28} /></span>
                     <p className="mb-3 hidden text-sm font-semibold sm:block">{t("Arrastra tu archivo aquí")}</p>
                     <input id="audio-file" type="file" accept={audioExtensions.join(",")} aria-label={t("Seleccionar archivo")} disabled={uploading} onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} className="peer sr-only" />
                     <label htmlFor="audio-file" className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600 peer-focus-visible:ring-offset-2 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
                       {t("Seleccionar archivo")}
                     </label>
-                    <p className="mt-2 text-xs text-slate-600">MP3, WAV, M4A, FLAC, OGG, MP4</p>
-                    {selectedFile && <p className="mt-2 break-all text-sm font-medium text-slate-700">{selectedFile.name}</p>}
+                    <p className="mt-2 text-xs text-copy-600">MP3, WAV, M4A, FLAC, OGG, MP4</p>
+                    {selectedFile && <p className="mt-2 break-all text-sm font-medium text-copy-700">{selectedFile.name}</p>}
                   </div>
-                  <div><label htmlFor="transcription-language" className="mb-1.5 block text-xs font-semibold text-slate-600">{t("Idioma")}</label><select id="transcription-language" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={uploading} className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"><option value="es">{t("Español")}</option><option value="en">{t("Inglés")}</option><option value="pt">{t("Portugués")}</option><option value="fr">{t("Francés")}</option><option value="de">{t("Alemán")}</option><option value="it">{t("Italiano")}</option><option value="auto">{t("Automático")}</option></select></div>
+                  <div><label htmlFor="transcription-language" className="mb-1.5 block text-xs font-semibold text-copy-600">{t("Idioma")}</label><select id="transcription-language" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={uploading} className="min-h-11 w-full rounded-lg border border-edge-slate-200 bg-surface px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-edge-indigo-100"><option value="es">{t("Español")}</option><option value="en">{t("Inglés")}</option><option value="pt">{t("Portugués")}</option><option value="fr">{t("Francés")}</option><option value="de">{t("Alemán")}</option><option value="it">{t("Italiano")}</option><option value="auto">{t("Automático")}</option></select></div>
                   <button type="submit" disabled={uploading || !selectedFile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto">{uploading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t(backgroundTranscription ? "Subiendo audio..." : "Procesando audio...")}</> : <><Icon name="wave" size={17} />{t("Transcribir audio")}</>}</button>
                 </form>
-                {uploading && <div className="mt-4"><div className="mb-2 flex flex-col gap-1 text-xs text-slate-500 sm:flex-row sm:justify-between"><span>{t(backgroundTranscription ? "Subiendo audio..." : "Procesando tu archivo...")}</span><span>{t(backgroundTranscription ? "Mantén esta página abierta hasta que termine la subida." : "Esto puede tardar varios minutos.")}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-1/2 animate-pulse rounded-full bg-indigo-600" /></div></div>}
+                {uploading && <div className="mt-4"><div className="mb-2 flex flex-col gap-1 text-xs text-copy-500 sm:flex-row sm:justify-between"><span>{t(backgroundTranscription ? "Subiendo audio..." : "Procesando tu archivo...")}</span><span>{t(backgroundTranscription ? "Mantén esta página abierta hasta que termine la subida." : "Esto puede tardar varios minutos.")}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-tint-slate-100"><div className="h-full w-1/2 animate-pulse rounded-full bg-indigo-600" /></div></div>}
                 {needsCredits && (
-                  <p role="alert" className="audionet-feedback mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p role="alert" className="audionet-feedback mt-4 rounded-lg bg-tint-amber-50 px-3 py-2 text-sm text-copy-amber-900">
                     {t("No tienes saldo suficiente para este audio.")} {" "}
                     <Link href="/dashboard/account" className="font-semibold underline">{t("Ir a recargar")}</Link>
                   </p>
                 )}
                 <div role="status">
                   {uploadStatus === "processing" && (
-                    <p className="audionet-feedback mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+                    <p className="audionet-feedback mt-4 rounded-lg bg-tint-emerald-50 px-3 py-2 text-sm font-medium text-copy-emerald-800">
                       {t("Audio recibido. Puedes cerrar esta página mientras se transcribe.")}
                     </p>
                   )}
                   {uploadStatus === "completed" && uploadReceipt && (
-                    <div className="audionet-feedback mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                    <div className="audionet-feedback mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-tint-emerald-50 px-3 py-2 text-sm text-copy-emerald-800">
                       <span>{t("Audio transcrito correctamente. El reporte está disponible.")}</span>
                       <Link href={`/dashboard/${uploadReceipt.id}`} className="font-semibold underline">
                         {t("Ver reporte")}
@@ -565,12 +565,12 @@ export default function DashboardPage() {
                     </div>
                   )}
                   {uploadStatus === "failed" && (
-                    <p className="audionet-feedback mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+                    <p className="audionet-feedback mt-4 rounded-lg bg-tint-red-50 px-3 py-2 text-sm text-copy-red-800">
                       {t("No se pudo transcribir el audio. Revisa su estado en el historial.")}
                     </p>
                   )}
                   {!uploadReceipt && hasProcessing && (
-                    <p className="mt-4 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-800">
+                    <p className="mt-4 rounded-lg bg-tint-indigo-50 px-3 py-2 text-sm text-copy-indigo-800">
                       {t("Hay audios en proceso. Puedes volver más tarde.")}
                     </p>
                   )}
@@ -578,25 +578,25 @@ export default function DashboardPage() {
               </section>
 
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-[190px_minmax(0,1fr)]">
-                <aside className="self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                  <h2 className="flex items-center gap-2.5 border-b border-indigo-100 bg-indigo-50 px-3 py-2.5 text-sm font-bold text-indigo-950">
-                    <span className="grid size-8 place-items-center rounded-lg bg-indigo-100 text-indigo-700"><Icon name="layers" size={17} /></span>{t("Biblioteca")}
+                <aside className="self-start overflow-hidden rounded-2xl border border-edge-slate-200 bg-surface shadow-sm">
+                  <h2 className="flex items-center gap-2.5 border-b border-edge-indigo-100 bg-tint-indigo-50 px-3 py-2.5 text-sm font-bold text-copy-indigo-950">
+                    <span className="grid size-8 place-items-center rounded-lg bg-tint-indigo-100 text-copy-indigo-700"><Icon name="layers" size={17} /></span>{t("Biblioteca")}
                   </h2>
                   <div className="space-y-2 p-2.5">
-                    <button onClick={() => setViewMode("all")} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${viewMode === "all" ? "bg-indigo-600 font-semibold text-white" : "bg-[#F8F9FC] font-semibold text-slate-800 hover:bg-slate-100"}`}><Icon name="wave" size={16} />{t("Todos los audios")}<span className="ml-auto rounded-md bg-black/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{transcriptions.length}</span></button>
+                    <button onClick={() => setViewMode("all")} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${viewMode === "all" ? "bg-indigo-600 font-semibold text-white" : "bg-quiet font-semibold text-copy-800 hover:bg-tint-slate-100"}`}><Icon name="wave" size={16} />{t("Todos los audios")}<span className="ml-auto rounded-md bg-black/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{transcriptions.length}</span></button>
                     {([
                       { type: "folder", items: folders },
                       { type: "tag", items: tags },
                     ] as const).map(({ type, items }) => (
-                      <details key={type} className="group rounded-xl border border-slate-200 bg-[#FCFCFE]">
-                        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 group-open:rounded-b-none group-open:bg-[#F8F9FC] [&::-webkit-details-marker]:hidden">
-                          <span className={type === "folder" ? "text-indigo-700" : "text-teal-700"}><Icon name={organizerConfig[type].icon} size={16} /></span>
+                      <details key={type} className="group rounded-xl border border-edge-slate-200 bg-subtle">
+                        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-copy-900 hover:bg-tint-slate-50 group-open:rounded-b-none group-open:bg-quiet [&::-webkit-details-marker]:hidden">
+                          <span className={type === "folder" ? "text-copy-indigo-700" : "text-copy-teal-700"}><Icon name={organizerConfig[type].icon} size={16} /></span>
                           {t(organizerConfig[type].label)}
-                          <span className="ml-auto text-slate-500 group-open:rotate-180"><Icon name="chevron" size={14} /></span>
+                          <span className="ml-auto text-copy-500 group-open:rotate-180"><Icon name="chevron" size={14} /></span>
                         </summary>
-                        <div className="space-y-1 border-t border-slate-200 bg-white p-1.5">
+                        <div className="space-y-1 border-t border-edge-slate-200 bg-surface p-1.5">
                           <button type="button" disabled={creatingOrganizer} onClick={() => openOrganizer(type)}
-                            className="flex min-h-9 w-full items-center gap-2 rounded-lg bg-indigo-50 px-2 text-left text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
+                            className="flex min-h-9 w-full items-center gap-2 rounded-lg bg-tint-indigo-50 px-2 text-left text-xs font-semibold text-copy-indigo-800 hover:bg-tint-indigo-100">
                             <Icon name="plus" size={15} />{t(organizerConfig[type].create)}
                           </button>
                           {organizerForm(type)}
@@ -604,18 +604,18 @@ export default function DashboardPage() {
                             <div key={item.id} className="flex min-w-0 items-center gap-1">
                               <button type="button" aria-pressed={viewMode === type && selectedGroupId === item.id}
                                 onClick={() => selectGroup(type, item.id)}
-                                className="min-h-9 min-w-0 flex-1 truncate rounded-lg px-2 text-left text-sm text-slate-700 hover:bg-slate-50 aria-pressed:bg-indigo-50 aria-pressed:font-semibold aria-pressed:text-indigo-800">
+                                className="min-h-9 min-w-0 flex-1 truncate rounded-lg px-2 text-left text-sm text-copy-700 hover:bg-tint-slate-50 aria-pressed:bg-tint-indigo-50 aria-pressed:font-semibold aria-pressed:text-copy-indigo-800">
                                 <span className="mr-1.5 inline-block size-2 rounded-full" style={{ backgroundColor: item.color ?? "#64748b" }} />
                                 {item.name}
                               </button>
                               <button type="button" data-tooltip={t("Editar grupo")} aria-label={t("Editar grupo")} disabled={creatingOrganizer}
                                 onClick={() => openOrganizer(type, undefined, item)}
-                                className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700">
+                                className="grid size-8 shrink-0 place-items-center rounded-lg text-copy-500 hover:bg-tint-indigo-50 hover:text-copy-indigo-700">
                                 <Icon name="edit" size={14} />
                               </button>
                               <button type="button" aria-label={t(organizerConfig[type].remove)} data-tooltip={t(organizerConfig[type].remove)}
                                 onClick={() => deleteOrganizer(type, item.id, item.name)}
-                                className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700">
+                                className="grid size-9 shrink-0 place-items-center rounded-lg text-copy-500 hover:bg-tint-red-50 hover:text-copy-red-700">
                                 <Icon name="trash" size={15} />
                               </button>
                             </div>
@@ -623,27 +623,27 @@ export default function DashboardPage() {
                         </div>
                       </details>
                     ))}
-                    <button onClick={() => setViewMode("trash")} className={`flex w-full border border-red-100 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${viewMode === "trash" ? "bg-red-100 font-semibold text-red-900" : "bg-red-50/60 font-medium text-red-800 hover:bg-red-100"}`}><Icon name="trash" size={16} />{t("Papelera")}</button>
+                    <button onClick={() => setViewMode("trash")} className={`flex w-full border border-edge-red-100 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${viewMode === "trash" ? "bg-tint-red-100 font-semibold text-copy-red-900" : "bg-tint-red-50/60 font-medium text-copy-red-800 hover:bg-tint-red-100"}`}><Icon name="trash" size={16} />{t("Papelera")}</button>
                   </div>
                 </aside>
 
-                <section id="history" className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-[#FAFBFE] shadow-sm">
-                  <div className="flex flex-col gap-3 border-b border-indigo-100 bg-indigo-50 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+                <section id="history" className="min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-edge-slate-200 bg-library shadow-sm">
+                  <div className="flex flex-col gap-3 border-b border-edge-indigo-100 bg-tint-indigo-50 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
                     <div className="flex min-w-0 items-start gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-800"><Icon name={viewMode === "trash" ? "trash" : "history"} size={18} /></span>
-                      <div className="min-w-0"><h2 className="break-words text-lg font-bold tracking-tight text-indigo-950">{t(selectedTitle)}</h2><p className="mt-0.5 text-xs text-slate-600">{viewMode === "trash" ? t("Los elementos aquí pueden restaurarse o eliminarse definitivamente.") : t("Consulta y administra tus archivos.")}</p></div>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint-indigo-100 text-copy-indigo-800"><Icon name={viewMode === "trash" ? "trash" : "history"} size={18} /></span>
+                      <div className="min-w-0"><h2 className="break-words text-lg font-bold tracking-tight text-copy-indigo-950">{t(selectedTitle)}</h2><p className="mt-0.5 text-xs text-copy-600">{viewMode === "trash" ? t("Los elementos aquí pueden restaurarse o eliminarse definitivamente.") : t("Consulta y administra tus archivos.")}</p></div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Buscar archivo...")} className="min-h-10 min-w-0 flex-1 rounded-lg border border-indigo-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:w-44" />
+                      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Buscar archivo...")} className="min-h-10 min-w-0 flex-1 rounded-lg border border-edge-indigo-200 bg-surface px-3 text-sm text-copy-900 placeholder:text-copy-500 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:w-44" />
                       {viewMode === "trash" && <button onClick={emptyTrash} disabled={!trashItems.length} className="min-h-9 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40">{t("Vaciar papelera")}</button>}
-                      <button type="button" onClick={() => viewMode === "trash" ? loadTrash() : loadDashboard()} disabled={loading} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs sm:min-h-9 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"><Icon name="refresh" size={17} /><span className="sr-only sm:not-sr-only">{t("Actualizar")}</span></button>
+                      <button type="button" onClick={() => viewMode === "trash" ? loadTrash() : loadDashboard()} disabled={loading} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-edge-slate-200 bg-surface px-3 py-2 text-xs sm:min-h-9 font-semibold text-copy-600 hover:bg-tint-slate-50 disabled:opacity-50"><Icon name="refresh" size={17} /><span className="sr-only sm:not-sr-only">{t("Actualizar")}</span></button>
                     </div>
                   </div>
 
-                  {selectedGroup?.failed && <p className="p-4 text-sm text-red-700" role="alert">{t("No se pudo cargar esta colección.")}</p>}
-                  {(loading || (groupKey && !selectedGroup)) && viewMode !== "trash" ? <div className="px-4 py-10 text-center text-sm text-slate-400">{t("Cargando transcripciones...")}</div>
+                  {selectedGroup?.failed && <p className="p-4 text-sm text-copy-red-700" role="alert">{t("No se pudo cargar esta colección.")}</p>}
+                  {(loading || (groupKey && !selectedGroup)) && viewMode !== "trash" ? <div className="px-4 py-10 text-center text-sm text-copy-400">{t("Cargando transcripciones...")}</div>
                     : selectedGroup?.failed ? null
-                    : visibleItems.length === 0 ? <div className="px-4 py-10 text-center"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-slate-400"><Icon name={viewMode === "trash" ? "trash" : "wave"} size={22} /></div><p className="text-sm font-medium text-slate-600">{t(viewMode === "trash" ? "La papelera está vacía." : "No hay transcripciones en esta vista.")}</p></div>
+                    : visibleItems.length === 0 ? <div className="px-4 py-10 text-center"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-tint-slate-50 text-copy-400"><Icon name={viewMode === "trash" ? "trash" : "wave"} size={22} /></div><p className="text-sm font-medium text-copy-600">{t(viewMode === "trash" ? "La papelera está vacía." : "No hay transcripciones en esta vista.")}</p></div>
                     : <div className="space-y-3 p-3 sm:p-4">
                       {visibleItems.map((item) => {
                         const status = getStatus(item);
@@ -657,14 +657,14 @@ export default function DashboardPage() {
                           { type: "tag", label: "Etiquetas", value: currentTag?.name, color: currentTag?.color, extra: itemTags.length - 1 },
                         ] as const;
                         const controlsId = `organize-${item.id}`;
-                        return <article key={item.id} className="space-y-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors hover:border-indigo-200">
+                        return <article key={item.id} className="space-y-3 overflow-hidden rounded-2xl border border-edge-slate-200 bg-surface shadow-sm transition-colors hover:border-edge-indigo-200">
                           <div className="space-y-3 px-3 pt-3 sm:px-4 sm:pt-4">
                             <div className="flex min-w-0 items-start justify-between gap-3">
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-800"><Icon name="wave" size={18} /></span>
+                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint-indigo-100 text-copy-indigo-800"><Icon name="wave" size={18} /></span>
                                 <div className="min-w-0">
-                                  <p className="break-words text-base font-bold leading-snug text-slate-950">{item.filename}</p>
-                                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><Icon name="calendar" size={12} />{formatDate(item.created_at)}</p>
+                                  <p className="break-words text-base font-bold leading-snug text-copy-950">{item.filename}</p>
+                                  <p className="mt-1 flex items-center gap-1 text-xs text-copy-600"><Icon name="calendar" size={12} />{formatDate(item.created_at)}</p>
                                 </div>
                               </div>
                               <span className={`inline-flex w-fit shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold ${status.className}`}><Icon name={status.icon} size={11} />{status.label}</span>
@@ -678,9 +678,9 @@ export default function DashboardPage() {
                                   const color = candidate && /^#[\da-f]{6}$/i.test(candidate) ? candidate : undefined;
                                   const selected = itemControl === type;
                                   const colorStyle = color ? {
-                                    backgroundColor: `color-mix(in srgb, ${color} ${selected ? 20 : 12}%, white)`,
-                                    borderColor: `color-mix(in srgb, ${color} ${selected ? 65 : 34}%, white)`,
-                                    color: `color-mix(in srgb, ${color} 55%, #101c36)`,
+                                    backgroundColor: `color-mix(in srgb, ${color} ${selected ? 20 : 12}%, var(--audionet-surface, white))`,
+                                    borderColor: `color-mix(in srgb, ${color} ${selected ? 65 : 34}%, var(--audionet-surface, white))`,
+                                    color: `color-mix(in srgb, ${color} 45%, var(--collection-ink))`,
                                   } : undefined;
                                   const description = value ? `${t(label)}: ${type === "tag" ? itemTags.map((tag) => tag.name).join(", ") : value}` : t(label);
                                   return (
@@ -692,7 +692,7 @@ export default function DashboardPage() {
                                         setActiveItemControl(itemControl === type ? null : { itemId: item.id, type });
                                       }}
                                       style={colorStyle}
-                                      className={`inline-flex min-h-10 min-w-10 max-w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-8 sm:min-w-8 ${color ? "hover:brightness-95" : selected ? "border-indigo-300 bg-indigo-100 text-indigo-900" : value ? "border-indigo-100 bg-indigo-50 text-indigo-800 hover:bg-indigo-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+                                      className={`inline-flex min-h-10 min-w-10 max-w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-8 sm:min-w-8 ${color ? "hover:brightness-95" : selected ? "border-edge-indigo-300 bg-tint-indigo-100 text-copy-indigo-900" : value ? "border-edge-indigo-100 bg-tint-indigo-50 text-copy-indigo-800 hover:bg-tint-indigo-100" : "border-edge-slate-200 bg-surface text-copy-600 hover:bg-tint-slate-50"}`}>
                                       <Icon name={organizerConfig[type].icon} size={16} />
                                       {value && <span className="max-w-28 truncate">{value}</span>}
                                       {extra > 0 && <span className="shrink-0 text-[10px] tabular-nums">+{extra}</span>}
@@ -704,32 +704,32 @@ export default function DashboardPage() {
                           </div>
 
                           {viewMode !== "trash" && itemControl && (
-                            <div id={controlsId} className="mx-3 space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 sm:mx-4">
+                            <div id={controlsId} className="mx-3 space-y-2 rounded-xl border border-edge-indigo-200 bg-tint-indigo-50/70 p-3 sm:mx-4">
                               {itemControl === "folder" && (
                                 <>
-                                  <h3 className="flex items-center gap-2 px-1 text-sm font-semibold text-indigo-950">
+                                  <h3 className="flex items-center gap-2 px-1 text-sm font-semibold text-copy-indigo-950">
                                     <Icon name="folder" size={16} />{t("Carpeta")}
                                   </h3>
-                                  <ul className="max-h-56 space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">
+                                  <ul className="max-h-56 space-y-0.5 overflow-y-auto rounded-xl border border-edge-slate-200 bg-surface p-1.5">
                                     {[{ id: "", name: t("Sin carpeta"), color: "#64748b" }, ...folders].map((folder) => {
                                       const selected = (item.folder_id || "") === folder.id;
                                       return (
                                         <li key={folder.id}>
                                           <button type="button" aria-pressed={selected} disabled={creatingOrganizer}
                                             onClick={() => { if (!selected) void assignFolder(item.id, folder.id); }}
-                                            className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${selected ? "bg-indigo-50 font-semibold text-indigo-950" : "text-slate-700 hover:bg-slate-50"}`}>
-                                            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-slate-100" style={{ color: folder.color ?? "#64748b" }}>
+                                            className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${selected ? "bg-tint-indigo-50 font-semibold text-copy-indigo-950" : "text-copy-700 hover:bg-tint-slate-50"}`}>
+                                            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-tint-slate-100" style={{ color: folder.color ?? "#64748b" }}>
                                               <Icon name={folder.id ? "folder" : "close"} size={16} />
                                             </span>
                                             <span className="min-w-0 flex-1 break-words">{folder.name}</span>
-                                            {selected && <span className="text-indigo-700"><Icon name="check" size={16} /></span>}
+                                            {selected && <span className="text-copy-indigo-700"><Icon name="check" size={16} /></span>}
                                           </button>
                                         </li>
                                       );
                                     })}
                                   </ul>
                                   <button type="button" disabled={creatingOrganizer} onClick={() => openOrganizer("folder", item.id)}
-                                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50 sm:w-auto">
+                                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-edge-indigo-200 bg-surface px-3 text-sm font-semibold text-copy-indigo-800 hover:bg-tint-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:opacity-50 sm:w-auto">
                                     <Icon name="plus" size={17} />{t(organizerConfig.folder.create)}
                                   </button>
                                   {organizerForm("folder", item.id)}
@@ -737,20 +737,20 @@ export default function DashboardPage() {
                               )}
                               {itemControl === "tag" && (
                                 <>
-                                  <p className="text-xs font-semibold text-slate-700">{t("Etiquetas")}</p>
+                                  <p className="text-xs font-semibold text-copy-700">{t("Etiquetas")}</p>
                                   <div className="flex flex-wrap gap-1.5">
                                     {tags.map((tag) => {
                                       const assigned = itemTags.some((entry) => entry.id === tag.id);
                                       return (
                                         <button key={tag.id} type="button" aria-pressed={assigned} onClick={() => toggleTag(item.id, tag.id, assigned)}
-                                          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${assigned ? "border-indigo-200 bg-indigo-100 text-indigo-900" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+                                          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${assigned ? "border-edge-indigo-200 bg-tint-indigo-100 text-copy-indigo-900" : "border-edge-slate-200 bg-surface text-copy-700 hover:bg-tint-slate-50"}`}>
                                           <span className="size-2 rounded-full" style={{ backgroundColor: tag.color ?? "#64748b" }} />
                                           <Icon name={assigned ? "check" : "plus"} size={13} />{tag.name}
                                         </button>
                                       );
                                     })}
                                     <button type="button" disabled={creatingOrganizer} onClick={() => openOrganizer("tag", item.id)}
-                                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-indigo-200 bg-white px-2.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-50">
+                                      className="inline-flex min-h-9 items-center gap-1 rounded-full border border-edge-indigo-200 bg-surface px-2.5 text-xs font-semibold text-copy-indigo-800 hover:bg-tint-indigo-50">
                                       <Icon name="plus" size={13} />{t("Nueva etiqueta")}
                                     </button>
                                   </div>
@@ -759,16 +759,16 @@ export default function DashboardPage() {
                               )}
                             </div>
                           )}
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 text-xs font-medium text-slate-800 sm:px-4"><span><span className="text-slate-600">{t("Idioma")}: </span>{item.language || "--"}</span><span><span className="text-slate-600">{t("Duración")}: </span>{formatDuration(item.duration)}</span></div>
-                          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-[#FCFCFE] px-3 py-2 sm:px-4">
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 text-xs font-medium text-copy-800 sm:px-4"><span><span className="text-copy-600">{t("Idioma")}: </span>{item.language || "--"}</span><span><span className="text-copy-600">{t("Duración")}: </span>{formatDuration(item.duration)}</span></div>
+                          <div className="flex flex-wrap items-center gap-2 border-t border-edge-slate-200 bg-subtle px-3 py-2 sm:px-4">
                             {viewMode === "trash" ? <>
-                              <button onClick={() => restoreItem(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"><Icon name="restore" size={18} /><span className="sr-only sm:not-sr-only">{t("Restaurar")}</span></button>
-                              <button onClick={() => permanentlyDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-xs font-semibold text-red-600 hover:bg-red-50"><Icon name="binClear" size={18} /><span className="sr-only sm:not-sr-only">{t("Eliminar definitivamente")}</span></button>
+                              <button onClick={() => restoreItem(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-tint-emerald-50 px-3 text-xs font-semibold text-copy-emerald-700 hover:bg-tint-emerald-100"><Icon name="restore" size={18} /><span className="sr-only sm:not-sr-only">{t("Restaurar")}</span></button>
+                              <button onClick={() => permanentlyDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-xs font-semibold text-copy-red-600 hover:bg-tint-red-50"><Icon name="binClear" size={18} /><span className="sr-only sm:not-sr-only">{t("Eliminar definitivamente")}</span></button>
                             </> : <>
                               {item.status !== "processing" && <Link href={`/dashboard/${item.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white hover:bg-indigo-800"><Icon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver reporte")}</span></Link>}
-                              {item.status === "completed" && <button onClick={() => handleDownload(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"><Icon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar")}</span></button>}
-                              {item.status !== "processing" && <button onClick={() => handleDuplicate(item)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"><Icon name="copy" size={18} /><span className="sr-only sm:not-sr-only">{t("Duplicar")}</span></button>}
-                              <button onClick={() => handleDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-red-200 bg-white px-2 text-xs font-semibold text-red-700 hover:bg-red-50"><Icon name="trash" size={18} /><span className="sr-only sm:not-sr-only">{t("Papelera")}</span></button>
+                              {item.status === "completed" && <button onClick={() => handleDownload(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar")}</span></button>}
+                              {item.status !== "processing" && <button onClick={() => handleDuplicate(item)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="copy" size={18} /><span className="sr-only sm:not-sr-only">{t("Duplicar")}</span></button>}
+                              <button onClick={() => handleDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-red-200 bg-surface px-2 text-xs font-semibold text-copy-red-700 hover:bg-tint-red-50"><Icon name="trash" size={18} /><span className="sr-only sm:not-sr-only">{t("Papelera")}</span></button>
                             </>}
                           </div>
                         </article>;
@@ -779,34 +779,34 @@ export default function DashboardPage() {
             </div>
 
             <aside className="min-w-0 space-y-4">
-              <section aria-labelledby="dashboard-balance" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-col lg:items-start">
+              <section aria-labelledby="dashboard-balance" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge-slate-200 bg-surface p-4 shadow-sm lg:flex-col lg:items-start">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700"><Icon name="clock" size={20} /></span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tint-indigo-100 text-copy-indigo-700"><Icon name="clock" size={20} /></span>
                   <div>
-                    <h2 id="dashboard-balance" className="text-sm font-semibold text-slate-600">{t("Saldo disponible")}</h2>
+                    <h2 id="dashboard-balance" className="text-sm font-semibold text-copy-600">{t("Saldo disponible")}</h2>
                     <p className="mt-1 text-xl font-bold tabular-nums lg:text-3xl">{loading ? "…" : formatDuration(availableSeconds ?? undefined)}</p>
                   </div>
                 </div>
-                <Link href="/dashboard/account" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-indigo-200 px-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 lg:w-full">
+                <Link href="/dashboard/account" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-edge-indigo-200 px-4 text-sm font-semibold text-copy-indigo-700 hover:bg-tint-indigo-50 lg:w-full">
                   <Icon name="plus" size={16} />{t("Recargar créditos")}
                 </Link>
               </section>
-              <section id="statistics" aria-labelledby="dashboard-statistics" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <section id="statistics" aria-labelledby="dashboard-statistics" className="scroll-mt-24 rounded-2xl border border-edge-slate-200 bg-surface p-4 shadow-sm">
                 <h2 id="dashboard-statistics" className="mb-4 text-base font-bold">{t("Estadísticas")}</h2>
                 <div className="grid grid-cols-1 gap-2">
-                  {transcriptionStats.map((stat) => <div key={stat.label} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-100 bg-[#FCFCFE] p-2.5"><div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${stat.bg} ${stat.color}`}><Icon name={stat.icon} size={18} /></div><div className="min-w-0"><p className="text-[11px] font-medium text-slate-500 sm:text-xs">{t(stat.label)}</p><p className={`mt-0.5 text-xl font-bold leading-tight ${stat.color}`}>{loading ? "..." : stat.value}</p></div></div>)}
+                  {transcriptionStats.map((stat) => <div key={stat.label} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-edge-slate-100 bg-subtle p-2.5"><div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${stat.bg} ${stat.color}`}><Icon name={stat.icon} size={18} /></div><div className="min-w-0"><p className="text-[11px] font-medium text-copy-500 sm:text-xs">{t(stat.label)}</p><p className={`mt-0.5 text-xl font-bold leading-tight ${stat.color}`}>{loading ? "..." : stat.value}</p></div></div>)}
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-100 pt-3">
-                  <div className="rounded-xl border border-slate-100 bg-[#FCFCFE] px-3 py-2.5"><p className="text-xs font-medium text-slate-500">{t("Consumo total")}</p><p className="mt-1 text-xl font-bold text-indigo-600">{loading ? "..." : `${Number(usage?.total_minutes || 0).toFixed(2)} ${t("min")}`}</p><p className="mt-1 text-[11px] text-slate-400">{t("Desde la creación de tu cuenta")}</p></div>
-                  <div className="rounded-xl border border-slate-100 bg-[#FCFCFE] px-3 py-2.5"><p className="text-xs font-medium text-slate-500">{t("Consumo este mes")}</p><p className="mt-1 text-xl font-bold text-indigo-600">{loading ? "..." : `${(Number(usage?.current_month_seconds || 0) / 60).toFixed(2)} ${t("min")}`}</p><p className="mt-1 text-[11px] text-slate-400">{t("Minutos procesados durante este mes")}</p></div>
-                  <div className="rounded-xl border border-slate-100 bg-[#FCFCFE] px-3 py-2.5"><p className="text-xs font-medium text-slate-500">{t("Audios contabilizados")}</p><p className="mt-1 text-xl font-bold text-emerald-600">{loading ? "..." : usage?.transcription_count ?? 0}</p><p className="mt-1 text-[11px] text-slate-400">{t("Transcripciones procesadas correctamente")}</p></div>
+                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-edge-slate-100 pt-3">
+                  <div className="rounded-xl border border-edge-slate-100 bg-subtle px-3 py-2.5"><p className="text-xs font-medium text-copy-500">{t("Consumo total")}</p><p className="mt-1 text-xl font-bold text-copy-indigo-600">{loading ? "..." : `${Number(usage?.total_minutes || 0).toFixed(2)} ${t("min")}`}</p><p className="mt-1 text-[11px] text-copy-400">{t("Desde la creación de tu cuenta")}</p></div>
+                  <div className="rounded-xl border border-edge-slate-100 bg-subtle px-3 py-2.5"><p className="text-xs font-medium text-copy-500">{t("Consumo este mes")}</p><p className="mt-1 text-xl font-bold text-copy-indigo-600">{loading ? "..." : `${(Number(usage?.current_month_seconds || 0) / 60).toFixed(2)} ${t("min")}`}</p><p className="mt-1 text-[11px] text-copy-400">{t("Minutos procesados durante este mes")}</p></div>
+                  <div className="rounded-xl border border-edge-slate-100 bg-subtle px-3 py-2.5"><p className="text-xs font-medium text-copy-500">{t("Audios contabilizados")}</p><p className="mt-1 text-xl font-bold text-copy-emerald-600">{loading ? "..." : usage?.transcription_count ?? 0}</p><p className="mt-1 text-[11px] text-copy-400">{t("Transcripciones procesadas correctamente")}</p></div>
                 </div>
               </section>
             </aside>
           </div>
 
-          <footer className="pb-3 pt-6 text-center text-[11px] text-slate-400">© 2026 AudioNet. {t("Todos los derechos reservados.")}</footer>
+          <footer className="pb-3 pt-6 text-center text-[11px] text-copy-400">© 2026 AudioNet. {t("Todos los derechos reservados.")}</footer>
         </div>
       </main>
     </>
