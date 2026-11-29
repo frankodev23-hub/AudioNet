@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSupportUnread, type Unread } from "@/lib/support-notifications";
 import { useLanguage } from "@/components/LanguageProvider";
 import Icon from "@/components/Icon";
 import { requestProfile, type Profile } from "@/lib/profile";
@@ -21,11 +22,13 @@ const publicLinks = [
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600";
 
-export default function AppHeader({ accountLabel }: { accountLabel?: string } = {}) {
+export default function AppHeader({ accountLabel, supportUnread }: { accountLabel?: string; supportUnread?: Unread } = {}) {
   const { t, locale, setLocale, localeBusy, localeError, theme, setTheme } = useLanguage();
   const pathname = usePathname();
   const token = useSyncExternalStore(subscribeToSession, getSessionToken, getServerSessionToken);
   const authenticated = Boolean(token);
+  const polledSupport = useSupportUnread(supportUnread ? null : token);
+  const unreadSupport = (supportUnread ?? polledSupport).reduce((total, ticket) => total + ticket.unread, 0);
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [location, setLocation] = useState("");
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -121,7 +124,7 @@ export default function AppHeader({ accountLabel }: { accountLabel?: string } = 
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-edge-indigo-100 bg-surface/95 font-sans text-ink shadow-sm backdrop-blur-md">
-      <div className="relative mx-auto flex h-[4.25rem] w-full max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="relative mx-auto flex h-[4.25rem] w-full max-w-7xl items-center justify-between gap-1 px-3 sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href={authenticated ? "/dashboard" : "/"}
           onNavigate={() => {
@@ -134,7 +137,7 @@ export default function AppHeader({ accountLabel }: { accountLabel?: string } = 
           <span className="grid size-10 place-items-center rounded-xl bg-linear-to-br from-indigo-500 to-indigo-700 text-white shadow-sm shadow-indigo-200">
             <Icon name="wave" size={22} />
           </span>
-          <span className="text-xl font-extrabold tracking-tight max-[380px]:sr-only">AudioNet</span>
+          <span className="text-xl font-extrabold tracking-tight max-[440px]:sr-only">AudioNet</span>
         </Link>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 lg:order-last">
@@ -166,6 +169,19 @@ export default function AppHeader({ accountLabel }: { accountLabel?: string } = 
           </button>
 
           {authenticated && (
+            <Link href="/dashboard/soporte" onNavigate={closeAccountMenu}
+              aria-label={unreadSupport ? `${t("Respuestas de soporte sin leer")}: ${unreadSupport}` : t("Notificaciones de soporte")}
+              aria-current={pathname === "/dashboard/soporte" ? "page" : undefined}
+              data-tooltip={t("Notificaciones de soporte")}
+              className={`relative grid size-10 shrink-0 place-items-center rounded-xl border border-edge-slate-200 bg-surface text-copy-indigo-700 hover:bg-tint-indigo-50 ${focusRing}`}>
+              <Icon name="bell" size={18} />
+              <span aria-live="polite" className={unreadSupport ? "absolute -right-1 -top-1 min-w-5 rounded-full bg-red-700 px-1 text-center text-xs font-bold text-white" : "sr-only"}>
+                {unreadSupport > 99 ? "99+" : unreadSupport || ""}
+              </span>
+            </Link>
+          )}
+
+          {authenticated && (
             <details
               ref={accountMenu}
               className="lg:relative"
@@ -188,7 +204,7 @@ export default function AppHeader({ accountLabel }: { accountLabel?: string } = 
                     <span className="hidden max-w-36 truncate sm:block">{userLabel}</span>
                   </>
                 )}
-                <Icon name="chevron" size={14} />
+                <span className="hidden min-[390px]:inline-flex"><Icon name="chevron" size={14} /></span>
               </summary>
 
               <div data-audionet-popover className="absolute inset-x-3 top-full z-10 mt-2 rounded-2xl border border-edge-indigo-100 bg-surface p-2 shadow-xl shadow-indigo-950/10 sm:inset-x-auto sm:right-6 sm:w-72 lg:right-0">
@@ -223,6 +239,12 @@ export default function AppHeader({ accountLabel }: { accountLabel?: string } = 
                 >
                   <Icon name="user" />
                   {t("Mi perfil")}
+                </Link>
+                <Link href="/dashboard/soporte" onNavigate={closeAccountMenu}
+                  aria-current={pathname === "/dashboard/soporte" ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-copy-700 hover:bg-tint-indigo-50 ${focusRing}`}>
+                  <Icon name="mail" />
+                  {t("Mis solicitudes")}
                 </Link>
                 <button
                   type="button"

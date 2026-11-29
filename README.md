@@ -201,3 +201,26 @@ AudioNet es una plataforma Full Stack con procesamiento de voz mediante intelige
 Su arquitectura modular permite escalar independientemente la interfaz, la API y el procesamiento de inteligencia artificial, sin tener que reconstruir toda la plataforma.
 
 Importante: esta ficha describe la arquitectura y las tecnologías configuradas según nuestro proceso de despliegue. No representa todavía una auditoría completa del código, rendimiento, seguridad o escalabilidad.
+
+### Páginas del cliente, soporte y ciclo de vida de cuenta
+
+Aplica en Supabase `supabase/migrations/20261129150000_support_and_account_lifecycle.sql` antes de publicar la API. Requiere las tablas existentes del panel administrativo y la migración de perfil del cliente. Publica la API y después el frontend. Activa `AUDIONET_CUSTOMER_SERVICES_WORKER=true` solo en la API conectada a la base de datos y al bucket R2 correctos. Mantén disponible el proceso de la API para que la cola de solicitudes y de eliminación siga funcionando. La eliminación muestra un objetivo de 24 horas y un comprobante de seguimiento. Comprueba en un entorno de pruebas el borrado real en Supabase Auth, Postgres y R2, incluidos archivos archivados y cargas en curso, antes de ofrecer el plazo en producción.
+
+Los formularios registran las solicitudes en `public.audionet_support_requests` y entregan un comprobante descargable. Para enviar notificaciones a soporte y copias a los clientes, configura estas variables de la API. Usa credenciales de un servicio SMTP con STARTTLS, un remitente autorizado y entrega a `support@audionet.site`.
+
+```dotenv
+AUDIONET_CUSTOMER_SERVICES_WORKER=true
+AUDIONET_SMTP_HOST=
+AUDIONET_SMTP_PORT=587
+AUDIONET_SMTP_USER=
+AUDIONET_SMTP_PASSWORD=
+AUDIONET_SMTP_FROM=
+```
+
+El Libro de Reclamaciones es el registro de reclamos de AudioNet, operado en Estados Unidos. Las solicitudes y copias por correo quedan pendientes hasta activar el proceso de la API y configurar SMTP. Mientras tanto, revisa las solicitudes desde el SQL Editor de Supabase con una cuenta autorizada. Los campos `support_sent` y `customer_sent` indican el estado de entrega por correo.
+
+### Seguimiento de formularios
+
+Aplica `supabase/migrations/20261129160000_support_threads.sql` después de la migración de formularios y ciclo de vida. Despliega la API, el frontend y el cambio de AudioNet Admin conectado al mismo Supabase.
+
+En **Mis solicitudes**, el cliente consulta el estado y las respuestas, y puede adjuntar hasta tres imágenes JPG, PNG o WebP por envío. La API normaliza las imágenes como JPEG, las guarda en una tabla privada y solo devuelve el contenido al titular o al equipo autorizado. Los formularios sin sesión conservan su comprobante. En solicitudes anteriores, el cliente puede vincular el comprobante si coincide con el correo confirmado de su cuenta. Las respuestas del equipo se consultan en el panel del cliente. Los correos existentes de recepción del formulario conservan su flujo.
