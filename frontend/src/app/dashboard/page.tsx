@@ -17,6 +17,7 @@ interface Folder {
   id: string;
   name: string;
   description?: string | null;
+  glossary?: string[];
   color?: string;
 }
 
@@ -75,6 +76,9 @@ export default function DashboardPage() {
   const [needsCredits, setNeedsCredits] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [language, setLanguage] = useState("es");
+  const [uploadFolder, setUploadFolder] = useState<string | null>(null);
+  const [identifySpeakers, setIdentifySpeakers] = useState(false);
+  const speakersAvailable = process.env.NEXT_PUBLIC_SPEAKER_DIARIZATION === "true";
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [uploadReceipt, setUploadReceipt] = useState<{ id: string; status: string } | null>(null);
@@ -88,6 +92,7 @@ export default function DashboardPage() {
   const [groupResult, setGroupResult] = useState<{ key: string; items: Transcription[]; failed?: boolean } | null>(null);
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [newGlossary, setNewGlossary] = useState("");
   const [newColor, setNewColor] = useState("#64748b");
   const [busyId, setBusyId] = useState("");
   const hasProcessing = transcriptions.some((item) => item.status === "processing");
@@ -229,7 +234,11 @@ export default function DashboardPage() {
     try {
       const formData = new FormData();
       formData.append("file", selectedFile);
-      const response = await apiRequest(`/upload-and-transcribe?language=${language}&background=${backgroundTranscription}`, { method: "POST", body: formData });
+      const options = new URLSearchParams({ language, background: String(backgroundTranscription) });
+      const folder = uploadFolder ?? (viewMode === "folder" ? selectedGroupId : "");
+      if (folder) options.set("folder_id", folder);
+      if (speakersAvailable && identifySpeakers) options.set("identify_speakers", "true");
+      const response = await apiRequest(`/upload-and-transcribe?${options}`, { method: "POST", body: formData });
       if (response.status === 402) {
         setNeedsCredits(true);
         return;
@@ -289,6 +298,7 @@ export default function DashboardPage() {
     if (creatingOrganizer) return;
     setNewName(existing?.name ?? "");
     setNewDescription(existing?.description ?? "");
+    setNewGlossary(existing?.glossary?.join("\n") ?? "");
     setNewColor(existing?.color ?? "#64748b");
     setOrganizerError("");
     setOrganizer({ type, itemId, editId: existing?.id });
@@ -299,7 +309,7 @@ export default function DashboardPage() {
     if (!organizer || !newName.trim() || creatingOrganizer) return;
     const { type, itemId, editId } = organizer;
     const payload = type === "folder"
-      ? { name: newName.trim(), description: newDescription.trim() || null, color: newColor }
+      ? { name: newName.trim(), description: newDescription.trim() || null, color: newColor, glossary: newGlossary.split("\n").map((term) => term.trim()).filter(Boolean) }
       : { name: newName.trim(), color: newColor };
     setCreatingOrganizer(true);
     setOrganizerError("");
@@ -343,6 +353,7 @@ export default function DashboardPage() {
     try {
       await requestJson(endpoint, { method: "DELETE" });
       setMessage("Elemento eliminado.");
+      if (type === "folder" && uploadFolder === id) setUploadFolder(null);
       if (viewMode === type && selectedGroupId === id) {
         setViewMode("all");
         setSelectedGroupId("");
@@ -479,6 +490,14 @@ export default function DashboardPage() {
               className="mt-1 min-h-10 w-full rounded-lg border border-edge-slate-200 bg-surface px-2 text-sm" />
           </label>
         ) : null}
+        {type === "folder" && (
+          <label className="block text-xs text-copy-600">
+            {t("Glosario de transcripción")}
+            <textarea value={newGlossary} onChange={(event) => setNewGlossary(event.target.value)}
+              rows={3} maxLength={1829} className="mt-1 w-full rounded-lg border border-edge-slate-200 bg-surface p-2 text-sm" />
+            <span>{t("Hasta 30 términos, uno por línea y hasta 60 caracteres cada uno.")}</span>
+          </label>
+        )}
         <label className="flex items-center gap-2 text-xs text-copy-600">
           {t("Color")}
           <input type="color" value={newColor} onChange={(event) => setNewColor(event.target.value)} className="h-8 w-10 cursor-pointer" />
@@ -543,6 +562,27 @@ export default function DashboardPage() {
                   <div><label htmlFor="transcription-language" className="mb-1.5 block text-xs font-semibold text-copy-600">{t("Idioma")}</label><select id="transcription-language" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={uploading} className="min-h-11 w-full rounded-lg border border-edge-slate-200 bg-surface px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-edge-indigo-100"><option value="es">{t("Español")}</option><option value="en">{t("Inglés")}</option><option value="pt">{t("Portugués")}</option><option value="fr">{t("Francés")}</option><option value="de">{t("Alemán")}</option><option value="it">{t("Italiano")}</option><option value="auto">{t("Automático")}</option></select></div>
                   <button type="submit" disabled={uploading || !selectedFile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto">{uploading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t(backgroundTranscription ? "Subiendo audio..." : "Procesando audio...")}</> : <><Icon name="wave" size={17} />{t("Transcribir audio")}</>}</button>
                 </form>
+                {(folders.length > 0 || speakersAvailable) && (
+                  <div className="mt-3 flex flex-wrap items-end gap-4">
+                    {folders.length > 0 && (
+                      <label className="flex flex-col gap-1 text-xs font-semibold text-copy-700">
+                        {t("Carpeta para esta transcripción")}
+                        <select value={uploadFolder ?? (viewMode === "folder" ? selectedGroupId : "")}
+                          onChange={(event) => setUploadFolder(event.target.value)} disabled={uploading}
+                          className="min-h-10 max-w-full rounded-lg border border-edge-slate-200 bg-surface px-2 text-sm">
+                          <option value="">{t("Sin carpeta")}</option>
+                          {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    {speakersAvailable && (
+                      <label className="flex min-h-10 items-center gap-2 text-sm text-copy-700">
+                        <input type="checkbox" checked={identifySpeakers} onChange={(event) => setIdentifySpeakers(event.target.checked)} disabled={uploading} />
+                        {t("Identificar hablantes")}
+                      </label>
+                    )}
+                  </div>
+                )}
                 {uploading && <div className="mt-4"><div className="mb-2 flex flex-col gap-1 text-xs text-copy-500 sm:flex-row sm:justify-between"><span>{t(backgroundTranscription ? "Subiendo audio..." : "Procesando tu archivo...")}</span><span>{t(backgroundTranscription ? "Mantén esta página abierta hasta que termine la subida." : "Esto puede tardar varios minutos.")}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-tint-slate-100"><div className="h-full w-1/2 animate-pulse rounded-full bg-indigo-600" /></div></div>}
                 {needsCredits && (
                   <p role="alert" className="audionet-feedback mt-4 rounded-lg bg-tint-amber-50 px-3 py-2 text-sm text-copy-amber-900">

@@ -336,3 +336,10 @@ svg {
     animation: none;
   }
 }
+
+/* Keep scrolling inside the export dialog, including when the pointer is on its backdrop. */
+html:has(.audionet-export-dialog[open]),
+html:has(.audionet-export-dialog[open]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

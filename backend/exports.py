@@ -79,11 +79,11 @@ def _capitalize_initial(text):
     return text
 
 
-def get_transcription_text(transcription, include_timestamps=False):
+def get_transcription_text(transcription, include_timestamps=False, include_speakers=False, locale=None):
     saved_text = transcription.get("transcript_text")
     text = saved_text or ""
     segments = transcription.get("segments") or []
-    if not include_timestamps or not segments:
+    if not segments or not (include_timestamps or include_speakers):
         return _capitalize_initial(text.strip())
 
     segment_texts = [segment.get("text") or "" for segment in segments]
@@ -94,12 +94,31 @@ def get_transcription_text(transcription, include_timestamps=False):
         # An older free-text edit may have no reliable timing alignment.
         return _capitalize_initial(text.strip())
 
-    timed_text = "\n".join(
-        f"[{format_time(segment.get('start_time', segment.get('start', 0)))}] {line.strip()}"
-        for segment, line in zip(segments, segment_texts)
-        if line.strip()
-    )
-    return _capitalize_initial(timed_text)
+    speakers = {}
+    lines = []
+    capitalize = True
+    for segment, line in zip(segments, segment_texts):
+        speaker = segment.get("speaker")
+        if include_speakers and speaker and speaker not in speakers:
+            speakers[speaker] = len(speakers) + 1
+
+        line = line.strip()
+        if not line:
+            continue
+        if capitalize and any(character.isalpha() for character in line):
+            line = _capitalize_initial(line)
+            capitalize = False
+
+        prefix = []
+        if include_timestamps:
+            prefix.append(f"[{format_time(segment.get('start_time', segment.get('start', 0)))}]")
+        if include_speakers and speaker:
+            default = "Speaker" if locale == "en" else "Hablante"
+            name = segment.get("speaker_name") or f"{default} {speakers[speaker]}"
+            prefix.append(f"{name}:")
+        lines.append(" ".join([*prefix, line]))
+
+    return "\n".join(lines)
 
 
 def _kind(options):
@@ -156,7 +175,10 @@ def generate_txt(transcription, options):
             lines += ["", _label(options, "Participantes").upper()] + [f"- {x}" for x in people]
 
     lines += ["", _label(options, "Transcripción").upper(), ""]
-    text = get_transcription_text(transcription, options.get("include_timestamps", False))
+    text = get_transcription_text(
+        transcription, options.get("include_timestamps", False),
+        options.get("include_speakers", False), options.get("locale"),
+    )
     if kind == "judicial" and options.get("include_line_numbers"):
         lines += [f"{i:04d}  {line}" for i, line in enumerate(text.splitlines(), 1)]
     else:
@@ -233,7 +255,10 @@ def generate_docx(transcription, options):
     normal.paragraph_format.line_spacing = spacing
     normal.paragraph_format.space_after = Pt(6)
 
-    text = get_transcription_text(transcription, options.get("include_timestamps", False))
+    text = get_transcription_text(
+        transcription, options.get("include_timestamps", False),
+        options.get("include_speakers", False), options.get("locale"),
+    )
     if kind == "judicial" and options.get("include_line_numbers"):
         for number, line in enumerate(text.splitlines(), 1):
             p = document.add_paragraph()
@@ -335,7 +360,10 @@ def generate_pdf(transcription, options):
     else:
         elements.append(Spacer(1, 12))
 
-    text = get_transcription_text(transcription, options.get("include_timestamps", False))
+    text = get_transcription_text(
+        transcription, options.get("include_timestamps", False),
+        options.get("include_speakers", False), options.get("locale"),
+    )
     if kind == "judicial" and options.get("include_line_numbers"):
         for number, line in enumerate(text.splitlines(), 1):
             safe = escape(line) if line else "&#160;"

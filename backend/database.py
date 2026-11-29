@@ -167,7 +167,8 @@ def save_segments(
             "segment_order": index,
             "start_time": segment.get("start", 0),
             "end_time": segment.get("end", 0),
-            "text": segment.get("text", "")
+            "text": segment.get("text", ""),
+            "speaker": segment.get("speaker"),
         })
 
     response = (
@@ -268,6 +269,19 @@ def get_transcription(
     ]
 
     return transcription
+
+
+def rename_transcription_speaker(transcription_id, user_id, speaker, name):
+    if not _get_owned_transcription(transcription_id, user_id):
+        return False
+    response = (
+        supabase.table("transcription_segments")
+        .update({"speaker_name": name}, count="exact", returning="minimal")
+        .eq("transcription_id", transcription_id)
+        .eq("speaker", speaker)
+        .execute()
+    )
+    return bool(response.count)
 
 
 def update_transcription_text(
@@ -403,7 +417,8 @@ def create_folder(
     user_id: str,
     name: str,
     description: str | None = None,
-    color: str = "#64748b"
+    color: str = "#64748b",
+    glossary: list[str] | None = None,
 ):
     _require_user(user_id)
 
@@ -418,7 +433,8 @@ def create_folder(
             "user_id": user_id,
             "name": name,
             "description": description,
-            "color": color
+            "color": color,
+            **({"glossary": glossary} if glossary is not None else {}),
         })
         .execute()
     )
@@ -445,7 +461,8 @@ def update_folder(
     user_id: str,
     name: str,
     description: str | None = None,
-    color: str | None = None
+    color: str | None = None,
+    glossary: list[str] | None = None,
 ):
     name = name.strip()
 
@@ -453,6 +470,8 @@ def update_folder(
         raise ValueError("Folder name is required")
 
     changes = {"name": name, "description": description}
+    if glossary is not None:
+        changes["glossary"] = glossary
     if color is not None:
         changes["color"] = color
 
@@ -861,7 +880,9 @@ def duplicate_transcription(
                 "segment_order": segment.get("segment_order", 0),
                 "start_time": segment.get("start_time", 0),
                 "end_time": segment.get("end_time", 0),
-                "text": segment.get("text", "")
+                "text": segment.get("text", ""),
+                "speaker": segment.get("speaker"),
+                "speaker_name": segment.get("speaker_name"),
             })
 
         supabase.table("transcription_segments").insert(
