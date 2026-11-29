@@ -11,10 +11,16 @@ import time
 import httpx
 
 import credits
+from customer_services import (
+    account_lifecycle,
+    build_customer_services_router,
+    customer_services_enabled,
+    customer_services_loop,
+)
 
 from pathlib import Path
 from typing import Literal
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import quote
@@ -41,6 +47,7 @@ from exports import generate_txt, generate_docx, generate_pdf
 
 from storage import (
     upload_audio,
+    create_audio_key,
     generate_download_url,
     delete_audio
 )
@@ -112,18 +119,18 @@ ASYNC_JOBS_ENABLED = os.getenv("AUDIONET_ASYNC_JOBS", "false").lower() == "true"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not ASYNC_JOBS_ENABLED:
-        yield
-        return
-
     async with httpx.AsyncClient(timeout=12) as client:
-        task = asyncio.create_task(poll_transcription_jobs(client))
+        tasks = []
+        if customer_services_enabled():
+            tasks.append(asyncio.create_task(customer_services_loop(client)))
+        if ASYNC_JOBS_ENABLED:
+            tasks.append(asyncio.create_task(poll_transcription_jobs(client)))
         try:
             yield
         finally:
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 app = FastAPI(
@@ -302,7 +309,7 @@ class ExportOptions(BaseModel):
 # AUTENTICACIÓN
 # =====================================================
 
-async def get_current_user(
+async def get_account_subject(
     credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     if not credentials:
@@ -375,6 +382,16 @@ async def get_current_user(
         )
 
 
+async def get_current_user(user: dict = Depends(get_account_subject)):
+    lifecycle = await asyncio.to_thread(account_lifecycle, user["id"])
+    if lifecycle["state"] != "active":
+        raise HTTPException(403, "AudioNet account inactive")
+    return user
+
+
+app.include_router(build_customer_services_router(get_account_subject, get_current_user, SUPABASE_ANON_KEY))
+
+
 # =====================================================
 # AUTENTICACIÓN - ENDPOINTS
 # =====================================================
@@ -410,7 +427,11 @@ async def login(data: LoginRequest):
                     detail="Invalid email or password"
                 )
 
-            return response.json()
+            session = response.json()
+            if session.get("user", {}).get("id"):
+                lifecycle = await asyncio.to_thread(account_lifecycle, session["user"]["id"])
+                session["account_state"] = lifecycle["state"]
+            return session
 
     except HTTPException:
         raise
@@ -541,7 +562,7 @@ class UserPreferencesUpdate(BaseModel):
 
 
 @app.get("/auth/preferences")
-async def get_preferences(response: Response, user: dict = Depends(get_current_user)):
+async def get_preferences(response: Response, user: dict = Depends(get_account_subject)):
     response.headers["Cache-Control"] = "no-store"
     metadata = user.get("user_metadata") or {}
     locale = metadata.get("audionet_locale")
@@ -879,7 +900,13 @@ async def upload_and_transcribe(
             })
             transcription_id = transcription["id"]
 
-        object_key = await asyncio.to_thread(upload_audio, temp_path, filename)
+        object_key = create_audio_key(filename)
+        tracked = await asyncio.to_thread(
+            complete_transcription, transcription_id, user_id, {"storage_key": object_key},
+        )
+        if not tracked:
+            raise HTTPException(status_code=409, detail="Transcription is no longer active")
+        await asyncio.to_thread(upload_audio, temp_path, object_key)
 
         audio_url = generate_download_url(
             object_key,

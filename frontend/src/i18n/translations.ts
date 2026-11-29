@@ -2,6 +2,13 @@ export type Locale = "es" | "en";
 
 export const translations: Record<Locale, Record<string, string>> = {
   es: {
+    "Notificaciones de soporte": "Notificaciones de soporte",
+    "Respuestas de soporte sin leer": "Respuestas de soporte sin leer",
+    "Mis solicitudes": "Mis solicitudes",
+    "Estado de la cuenta": "Estado de la cuenta",
+    "Política de privacidad": "Política de privacidad",
+    "Términos y condiciones": "Términos y condiciones",
+    "Pagos y reembolsos": "Pagos y reembolsos",
     "No se pudieron cargar tus preferencias.": "No se pudieron cargar tus preferencias.",
     "Tema oscuro": "Tema oscuro",
     "Cambiar a tema claro": "Cambiar a tema claro",
@@ -505,6 +512,13 @@ export const translations: Record<Locale, Record<string, string>> = {
   },
 
   en: {
+    "Notificaciones de soporte": "Support notifications",
+    "Respuestas de soporte sin leer": "Unread support replies",
+    "Mis solicitudes": "My requests",
+    "Estado de la cuenta": "Account status",
+    "Política de privacidad": "Privacy policy",
+    "Términos y condiciones": "Terms and conditions",
+    "Pagos y reembolsos": "Payments and refunds",
     "No se pudieron cargar tus preferencias.": "Could not load your preferences.",
     "Tema oscuro": "Dark theme",
     "Cambiar a tema claro": "Switch to light theme",

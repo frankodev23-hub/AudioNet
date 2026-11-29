@@ -193,6 +193,7 @@ export default function AccountPage() {
     <div className="min-h-screen bg-page font-sans text-ink">
       <AppHeader />
       <main className="mx-auto w-full max-w-7xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+        <a href="/reembolsos" className="mb-4 inline-block text-sm font-semibold text-copy-indigo-700 underline">{t("Pagos y reembolsos")}</a>
         <Link href="/dashboard" className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-semibold text-copy-indigo-700 hover:text-copy-indigo-900 hover:underline">
           <Icon name="back" size={16} />{t("Volver a transcripciones")}
         </Link>

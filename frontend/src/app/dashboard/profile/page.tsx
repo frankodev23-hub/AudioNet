@@ -253,6 +253,9 @@ export default function ProfilePage() {
             </section>
           </form>
         )}
+        {profile && !passwordChanged && <Link href="/estado-de-cuenta" className="mt-5 inline-flex min-h-11 items-center rounded-xl border border-edge-slate-200 bg-surface px-4 text-sm font-semibold text-copy-indigo-700">
+          {t("Estado de la cuenta")}
+        </Link>}
         {profile?.email && <PasswordSettings changed={passwordChanged} onChanged={() => {
           localStorage.removeItem("audionet_access_token");
           localStorage.removeItem("audionet_refresh_token");
