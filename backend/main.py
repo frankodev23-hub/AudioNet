@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import binascii
 import logging
 import math
 import os
@@ -11,6 +13,7 @@ import httpx
 import credits
 
 from pathlib import Path
+from typing import Literal
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from io import BytesIO
@@ -32,7 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from exports import generate_txt, generate_docx, generate_pdf
 
@@ -200,11 +203,13 @@ class TranscriptionUpdate(BaseModel):
 class FolderCreate(BaseModel):
     name: str
     description: str | None = None
+    color: str = Field(default="#64748b", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class FolderUpdate(BaseModel):
     name: str
     description: str | None = None
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class CategoryCreate(BaseModel):
@@ -254,6 +259,7 @@ class CompareVersionsRequest(BaseModel):
 
 class ExportOptions(BaseModel):
     format: str
+    locale: Literal["es", "en"] = "es"
     document_type: str = "standard"
 
     title: str = "Transcripción"
@@ -475,6 +481,74 @@ async def get_me(
         "id": current_user["id"],
         "email": current_user.get("email")
     }
+
+
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=100)
+    phone: str = Field(default="", max_length=40)
+    address: str = Field(default="", max_length=300)
+    avatar: str = Field(default="", max_length=174787)
+
+    @field_validator("full_name", "phone", "address", mode="before")
+    @classmethod
+    def trim_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("avatar")
+    @classmethod
+    def validate_avatar(cls, value: str) -> str:
+        if not value:
+            return value
+
+        prefix = "data:image/jpeg;base64,"
+        if value.startswith(prefix):
+            try:
+                photo = base64.b64decode(value[len(prefix):], validate=True)
+                if len(photo) <= 128 * 1024 and photo.startswith(b"\xff\xd8\xff") and photo.endswith(b"\xff\xd9"):
+                    return value
+            except (ValueError, binascii.Error):
+                pass
+        raise ValueError("La fotografía debe ser un JPEG de hasta 128 KB.")
+
+
+@app.get("/auth/profile")
+def get_profile(response: Response, current_user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        rows = (
+            supabase.table("audionet_user_profiles")
+            .select("full_name,phone,address,avatar")
+            .eq("user_id", current_user["id"])
+            .limit(1)
+            .execute()
+            .data
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="No se pudo cargar el perfil.") from None
+
+    metadata = current_user.get("user_metadata") or {}
+    name = metadata.get("full_name")
+    profile = rows[0] if rows else {
+        "full_name": name.strip()[:100] if isinstance(name, str) else "",
+        "phone": "",
+        "address": "",
+        "avatar": "",
+    }
+    return {**profile, "email": current_user.get("email")}
+
+
+@app.put("/auth/profile")
+def update_profile(data: UserProfileUpdate, response: Response, current_user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    profile = data.model_dump()
+    try:
+        supabase.table("audionet_user_profiles").upsert(
+            {**profile, "user_id": current_user["id"]},
+            on_conflict="user_id",
+        ).execute()
+    except Exception:
+        raise HTTPException(status_code=503, detail="No se pudo guardar el perfil.") from None
+    return {**profile, "email": current_user.get("email")}
 
 
 @app.get("/usage/me")
@@ -840,6 +914,9 @@ async def upload_and_transcribe(
 def list_transcriptions(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    folder_id: str | None = None,
+    category_id: str | None = None,
+    tag_id: str | None = None,
     current_user: dict = Depends(get_current_user)
 ):
 
@@ -848,7 +925,10 @@ def list_transcriptions(
         records = get_transcriptions(
             current_user["id"],
             limit,
-            offset
+            offset,
+            folder_id=folder_id,
+            category_id=category_id,
+            tag_id=tag_id,
         )
 
         return {
@@ -1047,7 +1127,8 @@ def add_folder(
         folder = create_folder(
             current_user["id"],
             data.name,
-            data.description
+            data.description,
+            data.color
         )
 
         return {
@@ -1081,7 +1162,8 @@ def edit_folder(
             folder_id,
             current_user["id"],
             data.name,
-            data.description
+            data.description,
+            data.color
         )
 
         if not folder:

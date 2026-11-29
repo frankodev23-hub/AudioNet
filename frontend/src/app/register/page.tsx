@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
+import Icon from "@/components/Icon";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function Register() {
@@ -117,7 +118,7 @@ export default function Register() {
 
             <div className="grid grid-cols-3 gap-4 xl:gap-6 mt-10 xl:mt-14 pt-8 border-t border-white/10">
               <div>
-                <p className="text-2xl font-bold">IA</p>
+                <p className="text-2xl font-bold">{t("IA")}</p>
                 <p className="text-sm text-slate-400 mt-1">
                   {t("Reconocimiento inteligente")}
                 </p>
@@ -196,7 +197,7 @@ export default function Register() {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nombre@correo.com"
+                      placeholder={t("nombre@correo.com")}
                       className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                     />
                   </div>
@@ -266,8 +267,9 @@ export default function Register() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full min-h-12 sm:h-13 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg shadow-blue-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="inline-flex w-full min-h-12 items-center justify-center gap-2 sm:h-13 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg shadow-blue-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
                   >
+                    <Icon name="userPlus" size={18} />
                     {loading
                       ? t("Creando cuenta...")
                       : t("Crear mi cuenta")}

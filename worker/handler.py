@@ -189,6 +189,14 @@ def transcribe_audio(audio_path, language=None):
         if index < len(restored_texts):
             segment["text"] = restored_texts[index]
 
+    # Capitalize only the first letter, even when the transcript starts with punctuation.
+    for segment in original_segments:
+        text = segment["text"]
+        first_letter = next((index for index, char in enumerate(text) if char.isalpha()), None)
+        if first_letter is not None:
+            segment["text"] = text[:first_letter] + text[first_letter].upper() + text[first_letter + 1:]
+            break
+
     # Construir el texto completo desde los segmentos finales.
     transcript_text = " ".join(
         segment["text"]

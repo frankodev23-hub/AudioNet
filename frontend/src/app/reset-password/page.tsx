@@ -1,11 +1,15 @@
 "use client";
 
+import Icon from "@/components/Icon";
+import { useLanguage } from "@/components/LanguageProvider";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export default function ResetPasswordPage() {
+  const { t } = useLanguage();
   const token = useRef("");
   const initialized = useRef(false);
   const [state, setState] = useState<"loading" | "ready" | "invalid" | "done">("loading");
@@ -73,24 +77,24 @@ export default function ResetPasswordPage() {
 
   return (
     <main className="mx-auto my-16 max-w-md px-5 text-slate-900">
-      <h1 className="mb-5 text-3xl font-bold">Restablecer contraseña</h1>
-      {state === "loading" && <p>Verificando el enlace…</p>}
-      {state === "invalid" && <p>El enlace está vencido o es inválido. Solicita uno nuevo al equipo de AudioNet.</p>}
-      {state === "done" && <p>Contraseña actualizada. <a className="underline" href="/login">Iniciar sesión</a></p>}
+      <h1 className="mb-5 flex items-center gap-3 text-3xl font-bold"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon name="key" size={22} /></span>{t("Restablecer contraseña")}</h1>
+      {state === "loading" && <p>{t("Verificando el enlace…")}</p>}
+      {state === "invalid" && <p>{t("El enlace está vencido o es inválido. Solicita uno nuevo al equipo de AudioNet.")}</p>}
+      {state === "done" && <p>{t("Contraseña actualizada.")} <a className="underline" href="/">{t("Iniciar sesión")}</a></p>}
       {state === "ready" && (
         <form className="grid gap-4" onSubmit={reset}>
-          <label className="grid gap-1">Nueva contraseña
+          <label className="grid gap-1">{t("Nueva contraseña")}
             <input className="rounded border p-2" autoComplete="new-password" type="password" name="password" minLength={8} maxLength={72} required />
           </label>
-          <label className="grid gap-1">Confirmar contraseña
+          <label className="grid gap-1">{t("Confirmar contraseña")}
             <input className="rounded border p-2" autoComplete="new-password" type="password" name="confirmation" minLength={8} maxLength={72} required />
           </label>
           <button className="rounded bg-blue-700 p-2 font-semibold text-white" disabled={saving}>
-            {saving ? "Guardando…" : "Cambiar contraseña"}
+            {t(saving ? "Guardando…" : "Cambiar contraseña")}
           </button>
         </form>
       )}
-      {error && <p className="mt-4 text-red-700" role="alert">{error}</p>}
+      {error && <p className="audionet-feedback mt-4 bg-red-50 text-red-700" role="alert">{t(error)}</p>}
     </main>
   );
 }

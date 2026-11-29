@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useLanguage } from "@/components/LanguageProvider";
 import AppHeader from "@/components/AppHeader";
+import { useSiteDialogs } from "@/components/SiteInteractions";
+import AppIcon from "@/components/Icon";
+import ExportDialog, { type ExportOptions } from "@/components/ExportDialog";
 
 interface Segment {
   id: string;
@@ -33,6 +36,50 @@ interface Transcription {
   segments: Segment[];
 }
 
+type TranscriptRow = { text: string; segment?: Segment };
+
+function getTranscriptRows(data: Transcription): TranscriptRow[] {
+  const segments = data.segments ?? [];
+  const text = data.transcript_text;
+  if (!segments.length) return [{ text: text ?? "" }];
+
+  // Timed edits are stored with one line per segment, including empty rows.
+  const lines = text?.split(/\r?\n/);
+  if (lines?.length === segments.length) {
+    return segments.map((segment, index) => ({ text: lines[index], segment }));
+  }
+
+  const normalize = (value: string) => value.trim().replace(/\s+/g, " ");
+  if (text == null || normalize(text) === normalize(segments.map((segment) => segment.text).join(" "))) {
+    return segments.map((segment) => ({ text: segment.text, segment }));
+  }
+
+  // Keep legacy free-text edits intact if the timing alignment is unknown.
+  return [{ text }];
+}
+
+function capitalizeFirstRow(rows: TranscriptRow[]): TranscriptRow[] {
+  const firstRow = rows.findIndex(({ text }) => /\p{L}/u.test(text));
+  if (firstRow < 0) return rows;
+
+  return rows.map((row, index) => index === firstRow
+    ? { ...row, text: row.text.replace(/\p{L}/u, (letter) => letter.toUpperCase()) }
+    : row);
+}
+
+function highlightSpokenWord(text: string, segment: Segment, currentTime: number) {
+  // Existing segments only contain start and end times. Estimate word positions within that interval.
+  const parts = text.split(/(\s+)/);
+  const wordPositions = parts.flatMap((part, index) => /[\p{L}\p{N}]/u.test(part) ? [index] : []);
+  if (!wordPositions.length || segment.end_time <= segment.start_time) return text;
+
+  const progress = (currentTime - segment.start_time) / (segment.end_time - segment.start_time);
+  const word = wordPositions[Math.min(wordPositions.length - 1, Math.max(0, Math.floor(progress * wordPositions.length)))];
+  return parts.map((part, index) => index === word
+    ? <mark key={index} className="rounded-sm bg-amber-200 text-slate-950">{part}</mark>
+    : part);
+}
+
 interface TranscriptionVersion {
   id: string;
   transcription_id: string;
@@ -43,100 +90,39 @@ interface TranscriptionVersion {
   created_at: string;
 }
 
-interface ExportOptions {
-  format: "docx" | "pdf" | "txt";
-  document_type:
-    | "standard"
-    | "academic"
-    | "song"
-    | "poem"
-    | "speech"
-    | "sermon"
-    | "interview"
-    | "meeting"
-    | "judicial";
-  title: string;
-  header: string;
-  subtitle: string;
-  author: string;
-  include_date: boolean;
-  include_audio_info: boolean;
-  include_timestamps: boolean;
-  include_page_numbers: boolean;
-  country: string;
-  jurisdiction: string;
-  court: string;
-  case_number: string;
-  proceeding_type: string;
-  parties: string;
-  judge: string;
-  prosecutor: string;
-  attorneys: string;
-  clerk: string;
-  hearing_date: string;
-  hearing_location: string;
-  hearing_number: string;
-  transcriber: string;
-  participants: string[];
-  include_line_numbers: boolean;
-  include_participant_index: boolean;
-}
-
-const judicialFields: {
-  key: keyof ExportOptions;
-  label: string;
-}[] = [
-  { key: "country", label: "País" },
-  { key: "jurisdiction", label: "Jurisdicción" },
-  { key: "court", label: "Tribunal / juzgado" },
-  { key: "case_number", label: "Número de expediente / causa" },
-  { key: "proceeding_type", label: "Tipo de procedimiento" },
-  { key: "parties", label: "Partes involucradas" },
-  { key: "judge", label: "Juez / magistrado" },
-  { key: "prosecutor", label: "Fiscal" },
-  { key: "attorneys", label: "Abogados / defensores" },
-  { key: "clerk", label: "Secretario / funcionario" },
-  { key: "hearing_date", label: "Fecha de audiencia" },
-  { key: "hearing_location", label: "Lugar de audiencia" },
-  { key: "hearing_number", label: "Número de audiencia / sesión" },
-  { key: "transcriber", label: "Transcriptor" },
-];
-
-const judicialCheckboxes: {
-  key: "include_line_numbers" | "include_participant_index";
-  label: string;
-}[] = [
-  {
-    key: "include_line_numbers",
-    label: "Numerar las líneas de la transcripción",
-  },
-  {
-    key: "include_participant_index",
-    label: "Incluir índice de participantes",
-  },
-];
-
 const inputClass =
-  "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
 const buttonClass =
   "inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
 
-function TranscriptionContent() {
-  const params = useParams();
-  const id = params.id as string;
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "--:--";
 
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  const remainder = total % 60;
+  const parts = hours > 0 ? [hours, minutes, remainder] : [minutes, remainder];
+
+  return parts.map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+const compactActionClass = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-semibold disabled:opacity-50 sm:px-3";
+
+function TranscriptionContent({ id }: { id: string }) {
   const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   const { t, locale } = useLanguage();
+  const dialogs = useSiteDialogs();
 
   const [data, setData] = useState<Transcription | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [editing, setEditing] = useState(false);
-  const [editedText, setEditedText] = useState("");
+  const [draftRows, setDraftRows] = useState<TranscriptRow[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [versions, setVersions] = useState<TranscriptionVersion[]>([]);
@@ -156,55 +142,46 @@ function TranscriptionContent() {
 
   const [audioUrl, setAudioUrl] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [mediaDuration, setMediaDuration] = useState<number | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [hasPlayedAudio, setHasPlayedAudio] = useState(false);
   const [isAudioLoading, setIsAudioLoading] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
-
-  const [exportOptions, setExportOptions] = useState<ExportOptions>({
-    format: "docx",
-    document_type: "standard",
-    title: "Transcripción",
-    header: "AudioNet",
-    subtitle: "",
-    author: "",
-    include_date: true,
-    include_audio_info: true,
-    include_timestamps: false,
-    include_page_numbers: true,
-    country: "",
-    jurisdiction: "",
-    court: "",
-    case_number: "",
-    proceeding_type: "",
-    parties: "",
-    judge: "",
-    prosecutor: "",
-    attorneys: "",
-    clerk: "",
-    hearing_date: "",
-    hearing_location: "",
-    hearing_number: "",
-    transcriber: "",
-    participants: [],
-    include_line_numbers: false,
-    include_participant_index: false,
-  });
+  const transcriptListRef = useRef<HTMLOListElement>(null);
+  const activeRowRef = useRef<HTMLLIElement>(null);
+  const activeSegment = audioUrl && hasPlayedAudio
+    ? data?.segments?.find((segment) => currentTime >= segment.start_time && currentTime < segment.end_time)
+    : undefined;
 
   useEffect(() => {
-    setExportOptions((current) => {
-      if (
-        current.title === "Transcripción" ||
-        current.title === "Transcription"
-      ) {
-        return {
-          ...current,
-          title: t("Transcripción"),
-        };
-      }
+    const list = transcriptListRef.current;
+    const row = activeRowRef.current;
+    if (editing || !activeSegment || !list || !row) return;
 
-      return current;
+    const listTop = list.getBoundingClientRect().top + list.clientTop;
+    const target = Math.max(0, list.scrollTop + row.getBoundingClientRect().top - listTop);
+    const lastRow = list.lastElementChild;
+    if (target > 0 && lastRow) {
+      // Leave enough room below the final segment for it to reach the top.
+      const contentEnd = list.scrollTop + lastRow.getBoundingClientRect().bottom - listTop;
+      const viewportHeight = parseFloat(window.getComputedStyle(list).maxHeight) || list.clientHeight;
+      const requiredPadding = Math.max(0, Math.ceil(target + viewportHeight - contentEnd));
+      const existingPadding = parseFloat(list.style.paddingBottom) || 0;
+      if (requiredPadding > existingPadding) list.style.paddingBottom = `${requiredPadding}px`;
+    }
+
+    list.scrollTo({
+      top: target,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
-  }, [locale, t]);
+  }, [activeSegment, editing]);
+
+
+  const [exportError, setExportError] = useState("");
 
   async function loadVersions() {
     const token = localStorage.getItem("audionet_access_token");
@@ -287,7 +264,6 @@ function TranscriptionContent() {
         }
 
         setData(result);
-        setEditedText(result.transcript_text || "");
         await loadVersions();
       } catch (err) {
         setError(
@@ -304,6 +280,17 @@ function TranscriptionContent() {
   }, [id, API_URL, t]);
 
   async function saveTranscription() {
+    if (!data || saving || !draftRows.length) return;
+    if (hasContinuousEdit && !await dialogs.confirm({
+      message: t("¿Guardar estos segmentos en lugar de la edición continua? La edición anterior quedará en el historial."),
+      label: t("Guardar cambios"),
+    })) return;
+
+
+    const editedText = draftRows.map(({ text, segment }) =>
+      segment ? text.replace(/\r\n|[\r\n]/g, " ") : text
+    ).join("\n");
+
     const token = localStorage.getItem("audionet_access_token");
 
     if (!token) {
@@ -346,9 +333,7 @@ function TranscriptionContent() {
           : current
       );
 
-      setEditedText(
-        result.transcription?.transcript_text ?? editedText
-      );
+      setDraftRows([]);
       setEditing(false);
       await loadVersions();
     } catch (err) {
@@ -461,11 +446,10 @@ function TranscriptionContent() {
   }
 
   async function restoreVersion(versionId: string) {
-    const confirmed = window.confirm(
-      t(
-        "¿Restaurar esta versión? El texto actual se conservará en el historial."
-      )
-    );
+    const confirmed = await dialogs.confirm({
+      message: t("¿Restaurar esta versión? El texto actual se conservará en el historial."),
+      label: t("Restaurar"),
+    });
 
     if (!confirmed) return;
 
@@ -525,7 +509,7 @@ function TranscriptionContent() {
           : current
       );
 
-      setEditedText(restoredText);
+      setDraftRows([]);
       setEditing(false);
       setSelectedVersion(null);
       setComparison(null);
@@ -539,16 +523,6 @@ function TranscriptionContent() {
     } finally {
       setRestoringVersion(false);
     }
-  }
-
-  function formatTime(seconds: number) {
-    const minutes = Math.floor(seconds / 60);
-    const remaining = Math.floor(seconds % 60);
-    const milliseconds = Math.floor((seconds % 1) * 100);
-
-    return `${String(minutes).padStart(2, "0")}:${String(
-      remaining
-    ).padStart(2, "0")}.${String(milliseconds).padStart(2, "0")}`;
   }
 
   function formatDuration(seconds?: number) {
@@ -660,6 +634,29 @@ function TranscriptionContent() {
     }
   }
 
+  function closeAudioPlayer() {
+    audioRef.current?.pause();
+    setAudioUrl("");
+    setCurrentTime(0);
+    setMediaDuration(null);
+    setIsPlaying(false);
+    setHasPlayedAudio(false);
+    setMuted(false);
+    setVolume(1);
+    setPlaybackRate(1);
+  }
+
+  function togglePlayback() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+
+    audio.play().catch(() => setError("No se pudo reproducir el audio."));
+  }
+
   function seekToSegment(segment: Segment) {
     const audio = audioRef.current;
 
@@ -673,7 +670,7 @@ function TranscriptionContent() {
     });
   }
 
-  async function exportTranscription() {
+  async function exportTranscription(exportOptions: ExportOptions) {
     const token = localStorage.getItem("audionet_access_token");
 
     if (!token) {
@@ -682,7 +679,7 @@ function TranscriptionContent() {
     }
 
     setExporting(true);
-    setError("");
+    setExportError("");
 
     try {
       const response = await fetch(
@@ -693,7 +690,7 @@ function TranscriptionContent() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify(exportOptions),
+          body: JSON.stringify({ ...exportOptions, locale }),
         }
       );
 
@@ -732,7 +729,7 @@ function TranscriptionContent() {
       window.URL.revokeObjectURL(downloadUrl);
       setShowExport(false);
     } catch (err) {
-      setError(
+      setExportError(
         err instanceof Error
           ? err.message
           : t("Error al exportar el documento")
@@ -757,12 +754,12 @@ function TranscriptionContent() {
       <main className="min-h-screen bg-[#F5F7FB] p-5 sm:p-8">
         <div className="mx-auto max-w-4xl">
           <p className="mb-5 text-sm text-red-600">
-            {error || t("Transcripción no encontrada")}
+            {error ? t(error) : t("Transcripción no encontrada")}
           </p>
 
           <Link
             href="/dashboard"
-            className="text-sm font-semibold text-blue-600 hover:underline"
+            className="text-sm font-semibold text-indigo-600 hover:underline"
           >
             {t("Volver al dashboard")}
           </Link>
@@ -771,11 +768,23 @@ function TranscriptionContent() {
     );
   }
 
+  const savedRows = getTranscriptRows(data);
+  const originalSegments = data.segments ?? [];
+  const hasContinuousEdit = originalSegments.length > 0 && !savedRows.some((row) => row.segment);
+  const rows = capitalizeFirstRow(hasContinuousEdit
+    ? originalSegments.map((segment) => ({ text: segment.text, segment }))
+    : savedRows);
+  const visibleRows = editing ? draftRows : rows;
+  const timedRows = rows.some((row) => row.segment);
+  const hasEdits = draftRows.some((row, index) => row.text !== rows[index]?.text);
+
+  const totalPlaybackTime = mediaDuration ?? data.duration ?? 0;
+
   const reportCards = [
     {
       label: "Procesamiento",
       value: formatProcessingTime(data.processing_time_seconds),
-      color: "text-blue-600",
+      color: "text-indigo-600",
     },
     {
       label: "Duración",
@@ -818,55 +827,17 @@ function TranscriptionContent() {
   ];
 
   return (
-    <main className="min-h-screen w-full overflow-x-hidden bg-[#F5F7FB]">
+    <main className="min-h-screen w-full bg-[#F6F7FB] font-sans text-[#101C36]">
       <AppHeader />
 
       <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-        {/* ENCABEZADO */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-blue-600">
-              {t("TRANSCRIPCIÓN")}
-            </p>
-
-            <h1 className="break-words text-xl font-bold leading-tight text-[#17233D] sm:text-2xl">
-              {data.filename}
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              {t("Idioma")}: {data.language || "--"} <span className="mx-1">·</span>
-              {t("Duración")}: {formatDuration(data.duration)}{" "}
-              <span className="mx-1">·</span>
-              {t("Segmentos")}:{" "}
-              {data.segment_count ?? data.segments?.length ?? 0}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:shrink-0">
-            <button
-              onClick={downloadAudio}
-              className={`${buttonClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
-            >
-              {t("Descargar audio")}
-            </button>
-
-            <button
-              onClick={() => {
-                setError("");
-                setShowExport(true);
-              }}
-              disabled={editing}
-              className={`${buttonClass} bg-blue-600 text-white hover:bg-blue-700`}
-            >
-              {t("Exportar documento")}
-            </button>
-          </div>
-        </div>
-
+        <Link href="/dashboard#history" className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline">
+          <AppIcon name="back" size={16} />{t("Volver a transcripciones")}
+        </Link>
         {/* ERROR */}
         {error && (
-          <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-            <span className="break-words">{error}</span>
+          <div role="alert" className="audionet-feedback mb-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            <span className="break-words">{t(error)}</span>
             <button
               type="button"
               onClick={() => setError("")}
@@ -878,349 +849,403 @@ function TranscriptionContent() {
           </div>
         )}
 
-        {/* REPORTE */}
-        <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-1.5 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-base font-bold text-[#17233D]">
-              {t("Reporte de procesamiento")}
-            </h2>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+          <div className="min-w-0 space-y-5">
+            <section aria-labelledby="report-segments" className="overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-indigo-100 bg-indigo-50/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p id="report-segments" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                    <AppIcon name="wave" size={18} />{t("Segmentos originales")}
+                  </p>
 
-            <p className="text-xs text-slate-400">
-              {t("Finalizado")}: {formatDateTime(data.completed_at)}
-            </p>
-          </div>
+                  <h1 className="break-words text-lg font-bold leading-tight tracking-tight sm:text-xl">
+                    {data.filename}
+                  </h1>
 
-          <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4 lg:grid-cols-8">
-            {reportCards.map((card) => (
-              <div
-                key={card.label}
-                className="min-w-0 bg-white px-3.5 py-3.5 sm:px-4 sm:py-4"
-              >
-                <p className="truncate text-xs text-slate-500">
-                  {t(card.label)}
-                </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    {t("Idioma")}: {data.language || "--"} <span className="mx-1">·</span>
+                    {t("Duración")}: {formatDuration(data.duration)}{" "}
+                    <span className="mx-1">·</span>
+                    {t("Segmentos")}:{" "}
+                    {data.segment_count ?? data.segments?.length ?? 0}
+                  </p>
+                </div>
 
-                <p
-                  className={`mt-1.5 break-words text-lg font-bold ${card.color}`}
-                >
-                  {typeof card.value === "number"
-                    ? formatNumber(card.value)
-                    : card.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* REPRODUCTOR */}
-        <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-bold text-[#17233D]">
-                {t("Reproductor de audio")}
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                {t("Escucha y navega por los segmentos.")}
-              </p>
-            </div>
-
-            {!audioUrl && (
-              <button
-                type="button"
-                onClick={loadAudioPlayer}
-                disabled={isAudioLoading}
-                className={`${buttonClass} w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto`}
-              >
-                {isAudioLoading
-                  ? t("Cargando audio...")
-                  : t("Cargar reproductor")}
-              </button>
-            )}
-          </div>
-
-          {audioUrl && (
-            <div className="mt-4">
-              <audio
-                ref={audioRef}
-                src={audioUrl}
-                controls
-                preload="metadata"
-                className="h-11 w-full"
-                onTimeUpdate={(e) =>
-                  setCurrentTime(e.currentTarget.currentTime)
-                }
-                onSeeked={(e) =>
-                  setCurrentTime(e.currentTarget.currentTime)
-                }
-                onEnded={() => setCurrentTime(data.duration ?? 0)}
-              />
-
-              <div className="mt-2 flex justify-between text-xs text-slate-400">
-                <span>{formatTime(currentTime)}</span>
-                <span>{formatDuration(data.duration)}</span>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* SEGMENTOS */}
-        {data.segments && data.segments.length > 0 && (
-          <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
-              <div>
-                <h2 className="text-base font-bold text-[#17233D]">
-                  {t("Segmentos originales")}
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  {t("Selecciona un segmento para reproducirlo.")}
-                </p>
-              </div>
-
-              <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                {data.segments.length}
-              </span>
-            </div>
-
-            <div className="max-h-[560px] space-y-1.5 overflow-y-auto p-3 sm:p-4">
-              {data.segments.map((segment) => {
-                const active =
-                  currentTime >= segment.start_time &&
-                  currentTime < segment.end_time;
-
-                return (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    type="button"
-                    key={segment.id || segment.segment_order}
-                    onClick={() => seekToSegment(segment)}
-                    disabled={!audioUrl}
-                    className={`flex w-full min-w-0 items-start gap-3 rounded-lg border px-3 py-3 text-left transition ${
-                      active
-                        ? "border-blue-200 bg-blue-50"
-                        : "border-transparent hover:bg-slate-50"
-                    } ${audioUrl ? "cursor-pointer" : "cursor-default"}`}
+                    onClick={downloadAudio}
+                    className={`${compactActionClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
                   >
-                    <span
-                      className={`mt-0.5 shrink-0 rounded-md px-2 py-1.5 font-mono text-xs ${
-                        active
-                          ? "bg-blue-100 text-blue-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {formatTime(segment.start_time)}
-                    </span>
-
-                    <span
-                      className={`min-w-0 break-words text-sm leading-6 ${
-                        active
-                          ? "font-medium text-blue-800"
-                          : "text-slate-700"
-                      }`}
-                    >
-                      {segment.text}
-                    </span>
+                    <span className="inline-flex items-center justify-center gap-2"><AppIcon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar audio")}</span></span>
                   </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
-        {/* HISTORIAL DE VERSIONES */}
-        <section className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-bold text-[#17233D]">
-                {t("Historial de versiones")}
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                {t("Consulta, compara y restaura versiones anteriores.")}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={loadVersions}
-              disabled={loadingVersions}
-              className={`${buttonClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
-            >
-              {loadingVersions
-                ? t("Cargando...")
-                : t("Actualizar historial")}
-            </button>
-          </div>
-
-          <div className="p-4 sm:p-5">
-            {loadingVersions && versions.length === 0 ? (
-              <p className="py-5 text-center text-sm text-slate-400">
-                {t("Cargando historial...")}
-              </p>
-            ) : versions.length === 0 ? (
-              <p className="py-5 text-center text-sm text-slate-400">
-                {t("Todavía no hay versiones guardadas.")}
-              </p>
-            ) : (
-              <>
-                {versions.length > 1 && (
-                  <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-                    <select
-                      value={compareVersionId}
-                      onChange={(e) => setCompareVersionId(e.target.value)}
-                      className={inputClass}
-                    >
-                      <option value="">
-                        {t("Seleccionar versión para comparar")}
-                      </option>
-
-                      {versions.slice(1).map((version) => (
-                        <option key={version.id} value={version.id}>
-                          {`V${version.version_number} · ${formatDateTime(
-                            version.created_at
-                          )}`}
-                        </option>
-                      ))}
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={compareVersions}
-                      disabled={!compareVersionId}
-                      className={`${buttonClass} bg-indigo-600 text-white hover:bg-indigo-700`}
-                    >
-                      {t("Comparar")}
-                    </button>
+                  <button
+                    onClick={() => {
+                      setError("");
+                      setExportError("");
+                      setShowExport(true);
+                    }}
+                    disabled={editing}
+                    className={`${compactActionClass} bg-indigo-600 text-white hover:bg-indigo-700`}
+                  >
+                    <span className="inline-flex items-center justify-center gap-2"><AppIcon name="exportFile" size={18} /><span className="sr-only sm:not-sr-only">{t("Exportar documento")}</span></span>
+                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {editing ? (
+                      <>
+                        <button type="button" disabled={saving} onClick={() => {
+                          setDraftRows([]);
+                          setEditing(false);
+                          setError("");
+                        }} className={`${compactActionClass} border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50`}>
+                          <AppIcon name="close" size={18} /><span className="sr-only sm:not-sr-only">{t("Cancelar")}</span>
+                        </button>
+                        <button type="button" onClick={saveTranscription} disabled={saving || !hasEdits}
+                          className={`${compactActionClass} inline-flex items-center justify-center gap-2 bg-indigo-600 text-white hover:bg-indigo-700`}>
+                          <AppIcon name="check" size={18} /><span className="sr-only sm:not-sr-only">{t(saving ? "Guardando..." : "Guardar cambios")}</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" disabled={restoringVersion || exporting} onClick={() => {
+                        setDraftRows(rows);
+                        setEditing(true);
+                        setError("");
+                      }} className={`${compactActionClass} inline-flex items-center gap-2 border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50`}>
+                        <AppIcon name="edit" size={18} /><span className="sr-only sm:not-sr-only">{t("Editar texto")}</span>
+                      </button>
+                    )}
                   </div>
-                )}
+                </div>
+              </div>
+              <div className="border-b border-slate-100 bg-white px-4 py-3 sm:px-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-indigo-950">
+                    <AppIcon name="headphones" />{t("Reproductor de audio")}
+                  </h2>
 
-                <div className="space-y-2">
-                  {versions.map((version, index) => (
-                    <div
-                      key={version.id}
-                      className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700">
-                            V{version.version_number}
-                          </span>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {t(timedRows ? "Pulsa una marca de tiempo para escuchar ese segmento." : "Escucha y navega por los segmentos.")}
+                  </p>
+                </div>
 
-                          {index === 0 && (
-                            <span className="rounded-md bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">
-                              {t("Última versión guardada")}
-                            </span>
-                          )}
+                <button
+                  type="button"
+                  onClick={audioUrl ? closeAudioPlayer : loadAudioPlayer}
+                  disabled={isAudioLoading}
+                  data-tooltip={audioUrl ? t("Cerrar reproductor") : undefined}
+                  className={`${compactActionClass} gap-2 border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
+                >
+                  <AppIcon name={audioUrl ? "close" : isAudioLoading ? "clock" : "play"} size={18} />
+                  <span className="sr-only sm:not-sr-only">{t(audioUrl ? "Cerrar reproductor" : isAudioLoading ? "Cargando audio..." : "Cargar reproductor")}</span>
+                </button>
+              </div>
 
-                          <span className="text-xs text-slate-400">
-                            {version.change_type}
-                          </span>
+                {audioUrl && (
+                  <div className="mt-3 rounded-2xl border border-indigo-100 bg-linear-to-br from-white to-indigo-50 p-3 sm:p-4">
+                    <audio
+                      ref={audioRef}
+                      src={audioUrl}
+                      preload="metadata"
+                      onDurationChange={(event) => {
+                        const duration = event.currentTarget.duration;
+                        setMediaDuration(Number.isFinite(duration) ? duration : null);
+                      }}
+                      onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                      onSeeked={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                      onPlay={() => {
+                        setHasPlayedAudio(true);
+                        setIsPlaying(true);
+                      }}
+                      onPause={() => setIsPlaying(false)}
+                      onVolumeChange={(event) => {
+                        setMuted(event.currentTarget.muted);
+                        setVolume(event.currentTarget.volume);
+                      }}
+                      onRateChange={(event) => setPlaybackRate(event.currentTarget.playbackRate)}
+                      onEnded={(event) => {
+                        setHasPlayedAudio(false);
+                        setIsPlaying(false);
+                        setCurrentTime(event.currentTarget.currentTime);
+                      }}
+                      onError={() => {
+                        setIsPlaying(false);
+                        setError("No se pudo cargar el audio");
+                      }}
+                    />
+
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <button type="button" onClick={togglePlayback}
+                        aria-label={t(isPlaying ? "Pausar audio" : "Reproducir audio")}
+                        className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+                        <AppIcon name={isPlaying ? "pause" : "play"} size={22} />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <input
+                          type="range"
+                          aria-label={t("Posición del audio")}
+                          aria-valuetext={formatTime(currentTime)}
+                          min={0}
+                          max={totalPlaybackTime || 1}
+                          step={0.01}
+                          value={Math.min(currentTime, totalPlaybackTime || 1)}
+                          disabled={!totalPlaybackTime}
+                          onChange={(event) => {
+                            if (!audioRef.current) return;
+                            const time = Number(event.target.value);
+                            audioRef.current.currentTime = time;
+                            setCurrentTime(time);
+                          }}
+                          className="block h-5 w-full cursor-pointer accent-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed"
+                        />
+                        <div className="flex justify-between text-xs font-medium tabular-nums text-slate-600">
+                          <span>{formatTime(currentTime)}</span>
+                          <span>{totalPlaybackTime ? formatTime(totalPlaybackTime) : "--:--"}</span>
                         </div>
-
-                        <p className="mt-1.5 text-xs text-slate-500">
-                          {formatDateTime(version.created_at)}
-                        </p>
-
-                        <p className="mt-1 text-xs text-slate-400">
-                          {formatNumber(
-                            version.transcript_text?.length || 0
-                          )}{" "}
-                          {t("caracteres")}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 sm:flex">
-                        <button
-                          type="button"
-                          onClick={() => viewVersion(version.id)}
-                          className={`${buttonClass} border border-slate-200 text-slate-700 hover:bg-slate-50`}
-                        >
-                          {t("Ver")}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => restoreVersion(version.id)}
-                          disabled={restoringVersion || editing}
-                          className={`${buttonClass} bg-amber-500 text-white hover:bg-amber-600`}
-                        >
-                          {restoringVersion
-                            ? t("Restaurando...")
-                            : t("Restaurar")}
-                        </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </section>
 
-        {/* TEXTO TRANSCRITO */}
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-bold text-[#17233D]">
-                {t("Texto transcrito")}
+                    <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-indigo-100/80 pt-2">
+                      <div className="flex items-center gap-2">
+                        <button type="button"
+                          aria-label={t(muted ? "Activar sonido" : "Silenciar audio")}
+                          onClick={() => { if (audioRef.current) audioRef.current.muted = !muted; }}
+                          className="grid size-9 place-items-center rounded-lg text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                          <AppIcon name={muted || volume === 0 ? "mute" : "volume"} size={18} />
+                        </button>
+                        <input type="range" aria-label={t("Volumen")} min={0} max={1} step={0.05} value={muted ? 0 : volume}
+                          onChange={(event) => {
+                            if (!audioRef.current) return;
+                            audioRef.current.volume = Number(event.target.value);
+                            audioRef.current.muted = false;
+                          }}
+                          className="w-16 cursor-pointer accent-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-600 sm:w-20"
+                        />
+                      </div>
+                      <select aria-label={t("Velocidad")} value={playbackRate}
+                        onChange={(event) => {
+                          if (audioRef.current) audioRef.current.playbackRate = Number(event.target.value);
+                        }}
+                        className="min-h-9 rounded-lg border border-indigo-100 bg-white px-2 text-sm font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                        {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+              {hasContinuousEdit && (
+                <p className="border-b border-amber-100 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 sm:px-6">
+                  {t("Mostramos los segmentos con sus tiempos originales. La edición continua sigue disponible en el historial.")}
+                </p>
+              )}
+              <div className="px-3 sm:px-6">
+                <ol ref={transcriptListRef} id="report-transcript-rows" className="max-h-[58vh] min-w-0 divide-y divide-slate-100 overflow-y-auto">
+                  {visibleRows.map(({ text, segment }, index) => {
+                    const active = Boolean(segment && segment === activeSegment);
+                    return (
+                      <li key={segment?.id || index} ref={active ? activeRowRef : undefined} className={`grid min-w-0 items-start gap-2 py-3 sm:gap-3 ${segment ? "grid-cols-[5.25rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]" : "grid-cols-1"} ${active ? "bg-indigo-50" : ""}`}>
+                        {segment && (
+                          <button type="button" disabled={!audioUrl} onClick={() => seekToSegment(segment)}
+                            className={`min-h-9 w-full rounded-lg px-1 font-mono text-xs font-semibold tabular-nums enabled:hover:ring-2 enabled:hover:ring-indigo-200 disabled:cursor-default ${active ? "bg-indigo-700 text-white" : "bg-indigo-50 text-indigo-900"}`}>
+                            {formatTime(segment.start_time)}
+                          </button>
+                        )}
+                        {editing ? (
+                          <textarea
+                            aria-label={segment ? `${t("Segmento")} ${index + 1}, ${formatTime(segment.start_time)}` : t("Texto transcrito")}
+                            value={text}
+                            onChange={(event) => {
+                              const value = event.target.value;
+                              setDraftRows((current) => current.map((row, position) =>
+                                index === position ? { ...row, text: value } : row
+                              ));
+                            }}
+                            rows={segment ? 2 : 9}
+                            disabled={saving}
+                            className={`${inputClass} min-w-0 resize-y`}
+                          />
+                        ) : (
+                          <p className="min-w-0 whitespace-pre-wrap break-words py-1.5 text-sm leading-6 text-slate-700">
+                            {active && segment
+                              ? highlightSpokenWord(text, segment, currentTime)
+                              : text || (!segment ? t("No hay texto disponible.") : "")}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+              </section>
+
+            {/* HISTORIAL DE VERSIONES */}
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-[#17233D]">
+                    {t("Historial de versiones")}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {t("Consulta, compara y restaura versiones anteriores.")}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={loadVersions}
+                  disabled={loadingVersions}
+                  className={`${compactActionClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
+                >
+                  <AppIcon name="refresh" size={18} /><span className="sr-only sm:not-sr-only">{loadingVersions
+                    ? t("Cargando...")
+                    : t("Actualizar historial")}</span>
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {hasContinuousEdit && (
+                  <details className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-semibold text-indigo-800">{t("Ver edición anterior")}</summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{data.transcript_text}</p>
+                  </details>
+                )}
+                {loadingVersions && versions.length === 0 ? (
+                  <p className="py-5 text-center text-sm text-slate-400">
+                    {t("Cargando historial...")}
+                  </p>
+                ) : versions.length === 0 ? (
+                  <p className="py-5 text-center text-sm text-slate-400">
+                    {t("Todavía no hay versiones guardadas.")}
+                  </p>
+                ) : (
+                  <>
+                    {versions.length > 1 && (
+                      <div className="mb-4 flex items-center gap-2">
+                        <select
+                          value={compareVersionId}
+                          onChange={(e) => setCompareVersionId(e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="">
+                            {t("Seleccionar versión para comparar")}
+                          </option>
+
+                          {versions.slice(1).map((version) => (
+                            <option key={version.id} value={version.id}>
+                              {`V${version.version_number} · ${formatDateTime(
+                                version.created_at
+                              )}`}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={compareVersions}
+                          disabled={!compareVersionId}
+                          className={`${compactActionClass} bg-indigo-600 text-white hover:bg-indigo-700`}
+                        >
+                          <AppIcon name="compare" size={18} /><span className="sr-only sm:not-sr-only">{t("Comparar")}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      {versions.map((version, index) => (
+                        <div
+                          key={version.id}
+                          className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700">
+                                V{version.version_number}
+                              </span>
+
+                              {index === 0 && (
+                                <span className="rounded-md bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">
+                                  {t("Última versión guardada")}
+                                </span>
+                              )}
+
+                              <span className="text-xs text-slate-400">
+                                {t(version.change_type)}
+                              </span>
+                            </div>
+
+                            <p className="mt-1.5 text-xs text-slate-500">
+                              {formatDateTime(version.created_at)}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-400">
+                              {formatNumber(
+                                version.transcript_text?.length || 0
+                              )}{" "}
+                              {t("caracteres")}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => viewVersion(version.id)}
+                              className={`${compactActionClass} border border-slate-200 text-slate-700 hover:bg-slate-50`}
+                            >
+                              <AppIcon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver")}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => restoreVersion(version.id)}
+                              disabled={restoringVersion || editing}
+                              className={`${compactActionClass} bg-amber-500 text-white hover:bg-amber-600`}
+                            >
+                              <AppIcon name="restore" size={18} />
+                              <span className="sr-only sm:not-sr-only">{t(restoringVersion ? "Restaurando..." : "Restaurar")}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+          <aside aria-labelledby="processing-report" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-col gap-1.5 border-b border-slate-100 bg-indigo-50/50 px-4 py-3.5">
+              <h2 id="processing-report" className="flex items-center gap-2 text-base font-bold text-indigo-950">
+                <AppIcon name="chart" size={18} />
+                {t("Reporte de procesamiento")}
               </h2>
 
-              <p className="mt-1 text-xs text-slate-400">
-                {t("Puedes editar y corregir el contenido.")}
+              <p className="text-xs text-slate-400">
+                {t("Finalizado")}: {formatDateTime(data.completed_at)}
               </p>
             </div>
 
-            {!editing ? (
-              <button
-                onClick={() => {
-                  setEditedText(data.transcript_text || "");
-                  setEditing(true);
-                  setError("");
-                }}
-                className={`${buttonClass} w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto`}
-              >
-                {t("Editar texto")}
-              </button>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                <button
-                  onClick={() => {
-                    setEditedText(data.transcript_text || "");
-                    setEditing(false);
-                    setError("");
-                  }}
-                  disabled={saving}
-                  className={`${buttonClass} border border-slate-200 text-slate-600 hover:bg-slate-50`}
+            <div className="grid grid-cols-2 gap-2 p-3">
+              {reportCards.map((card) => (
+                <div
+                  key={card.label}
+                  className="min-w-0 rounded-xl bg-slate-50 px-3 py-3"
                 >
-                  {t("Cancelar")}
-                </button>
+                  <p className="break-words text-xs text-slate-600">
+                    {t(card.label)}
+                  </p>
 
-                <button
-                  onClick={saveTranscription}
-                  disabled={saving}
-                  className={`${buttonClass} bg-green-600 text-white hover:bg-green-700`}
-                >
-                  {saving ? t("Guardando...") : t("Guardar cambios")}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="p-4 sm:p-6">
-            {editing ? (
-              <textarea
-                value={editedText}
-                onChange={(e) => setEditedText(e.target.value)}
-                rows={16}
-                className="w-full resize-y rounded-lg border border-slate-200 p-4 text-sm leading-7 text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:text-base"
-                placeholder={t("Escribe o corrige la transcripción...")}
-              />
-            ) : (
-              <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 sm:text-base">
-                {data.transcript_text || t("No hay texto disponible.")}
-              </div>
-            )}
-          </div>
-        </section>
+                  <p
+                    className={`mt-1.5 break-words text-lg font-bold ${card.color}`}
+                  >
+                    {typeof card.value === "number"
+                      ? formatNumber(card.value)
+                      : card.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
 
         <div className="mt-5 pb-3 text-center text-xs text-slate-400">
           AudioNet · {t("Transcripción")} {data.id}
@@ -1229,8 +1254,8 @@ function TranscriptionContent() {
 
       {/* MODAL DE VERSIONES */}
       {(showVersionContent || comparison) && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[2px] sm:p-5">
-          <div className="flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="audionet-overlay fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[2px] sm:p-5">
+          <div className="audionet-modal-panel flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-6">
               <h2 className="text-lg font-bold text-[#17233D]">
                 {comparison
@@ -1304,323 +1329,22 @@ function TranscriptionContent() {
         </div>
       )}
 
-      {/* MODAL DE EXPORTACIÓN */}
-      {showExport && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl">
-            {/* CABECERA DEL MODAL */}
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-6">
-              <div>
-                <h2 className="text-lg font-bold text-[#17233D]">
-                  {t("Exportar transcripción")}
-                </h2>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  {t("Personaliza tu documento.")}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowExport(false)}
-                disabled={exporting}
-                aria-label={t("Cerrar")}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-2xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-              >
-                ×
-              </button>
-            </div>
-
-            {/* CONTENIDO DEL MODAL */}
-            <div className="min-h-0 space-y-5 overflow-y-auto p-4 sm:p-6">
-              {/* FORMATO */}
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  {t("Formato del documento")}
-                </label>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[
-                    { value: "docx", label: "Word", extension: ".docx" },
-                    { value: "pdf", label: "PDF", extension: ".pdf" },
-                    {
-                      value: "txt",
-                      label: t("Texto"),
-                      extension: ".txt",
-                    },
-                  ].map((item) => (
-                    <button
-                      key={item.value}
-                      type="button"
-                      onClick={() =>
-                        setExportOptions((current) => ({
-                          ...current,
-                          format: item.value as ExportOptions["format"],
-                        }))
-                      }
-                      className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${
-                        exportOptions.format === item.value
-                          ? "border-blue-600 bg-blue-50 text-blue-700"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {item.label}
-
-                      <span className="mt-1 block text-xs font-normal opacity-70">
-                        {item.extension}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* TIPO DE DOCUMENTO */}
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  {t("Tipo de documento")}
-                </label>
-
-                <select
-                  value={exportOptions.document_type}
-                  onChange={(e) =>
-                    setExportOptions((current) => ({
-                      ...current,
-                      document_type: e.target.value as ExportOptions["document_type"],
-                    }))
-                  }
-                  className={inputClass}
-                >
-                  <option value="standard">{t("General")}</option>
-                  <option value="academic">{t("Académico")}</option>
-                  <option value="song">{t("Canción")}</option>
-                  <option value="poem">{t("Poema")}</option>
-                  <option value="speech">{t("Discurso")}</option>
-                  <option value="sermon">{t("Prédica")}</option>
-                  <option value="interview">{t("Entrevista")}</option>
-                  <option value="meeting">{t("Reunión")}</option>
-                  <option value="judicial">{t("Documento judicial")}</option>
-                </select>
-              </div>
-
-              {/* DATOS GENERALES */}
-              <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-700">
-                  {t("Información del documento")}
-                </h3>
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  {[
-                    {
-                      key: "title",
-                      label: "Título",
-                      placeholder: "Título del documento",
-                    },
-                    {
-                      key: "header",
-                      label: "Encabezado",
-                      placeholder: "Ej. AudioNet",
-                    },
-                    {
-                      key: "subtitle",
-                      label: "Subtítulo",
-                      placeholder: "Descripción adicional",
-                    },
-                    {
-                      key: "author",
-                      label: "Autor / responsable",
-                      placeholder: "Nombre del autor",
-                    },
-                  ].map((field) => (
-                    <div key={field.key}>
-                      <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                        {t(field.label)}
-                      </label>
-
-                      <input
-                        type="text"
-                        value={
-                          exportOptions[
-                            field.key as keyof ExportOptions
-                          ] as string
-                        }
-                        onChange={(e) =>
-                          setExportOptions((current) => ({
-                            ...current,
-                            [field.key]: e.target.value,
-                          }))
-                        }
-                        className={inputClass}
-                        placeholder={t(field.placeholder)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* INFORMACIÓN JUDICIAL */}
-              {exportOptions.document_type === "judicial" && (
-                <div className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4 sm:p-5">
-                  <div>
-                    <h3 className="text-base font-bold text-[#17233D]">
-                      {t("Identificación judicial")}
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      {t(
-                        "Completa únicamente la información disponible."
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {judicialFields.map((field) => (
-                      <div key={field.key}>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-600">
-                          {t(field.label)}
-                        </label>
-
-                        <input
-                          type="text"
-                          value={exportOptions[field.key] as string}
-                          onChange={(e) =>
-                            setExportOptions((current) => ({
-                              ...current,
-                              [field.key]: e.target.value,
-                            }))
-                          }
-                          className={inputClass}
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                      {t("Participantes")}
-                    </label>
-
-                    <textarea
-                      value={exportOptions.participants.join("\n")}
-                      onChange={(e) =>
-                        setExportOptions((current) => ({
-                          ...current,
-                          participants: e.target.value
-                            .split("\n")
-                            .map((person) => person.trim())
-                            .filter(Boolean),
-                        }))
-                      }
-                      rows={3}
-                      placeholder={t("Un participante por línea.")}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div className="space-y-3 border-t border-blue-100 pt-4">
-                    {judicialCheckboxes.map((option) => (
-                      <label
-                        key={option.key}
-                        className="flex cursor-pointer items-start gap-3 text-sm text-slate-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={exportOptions[option.key]}
-                          onChange={(e) =>
-                            setExportOptions((current) => ({
-                              ...current,
-                              [option.key]: e.target.checked,
-                            }))
-                          }
-                          className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
-                        />
-
-                        <span>{t(option.label)}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* OPCIONES ADICIONALES */}
-              <div className="space-y-3 border-t border-slate-100 pt-4">
-                <p className="text-sm font-semibold text-slate-700">
-                  {t("Opciones adicionales")}
-                </p>
-
-                {[
-                  {
-                    key: "include_page_numbers",
-                    label: "Numerar páginas",
-                  },
-                  {
-                    key: "include_date",
-                    label: "Incluir fecha y hora",
-                  },
-                  {
-                    key: "include_audio_info",
-                    label: "Incluir nombre del archivo de audio",
-                  },
-                  {
-                    key: "include_timestamps",
-                    label: "Incluir marcas de tiempo",
-                  },
-                ].map((option) => (
-                  <label
-                    key={option.key}
-                    className="flex cursor-pointer items-start gap-3 text-sm text-slate-600"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={
-                        exportOptions[
-                          option.key as keyof ExportOptions
-                        ] as boolean
-                      }
-                      onChange={(e) =>
-                        setExportOptions((current) => ({
-                          ...current,
-                          [option.key]: e.target.checked,
-                        }))
-                      }
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
-                    />
-
-                    <span>{t(option.label)}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* BOTONES DEL MODAL */}
-            <div className="grid shrink-0 grid-cols-2 gap-2.5 border-t border-slate-200 bg-slate-50 p-4 sm:flex sm:justify-end sm:px-6">
-              <button
-                type="button"
-                onClick={() => setShowExport(false)}
-                disabled={exporting}
-                className={`${buttonClass} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 sm:min-w-32`}
-              >
-                {t("Cancelar")}
-              </button>
-
-              <button
-                type="button"
-                onClick={exportTranscription}
-                disabled={exporting}
-                className={`${buttonClass} bg-blue-600 text-white hover:bg-blue-700 sm:min-w-48`}
-              >
-                {exporting
-                  ? t("Generando documento...")
-                  : t("Descargar documento")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ExportDialog
+        open={showExport}
+        filename={data.filename}
+        text={data.transcript_text ?? ""}
+        rows={showExport ? getTranscriptRows(data) : []}
+        exporting={exporting}
+        error={exportError}
+        onClose={() => setShowExport(false)}
+        onExport={exportTranscription}
+      />
     </main>
   );
 }
 
 export default function TranscriptionPage() {
+  const { id } = useParams<{ id: string }>();
   const { t } = useLanguage();
 
   return (
@@ -1633,7 +1357,7 @@ export default function TranscriptionPage() {
         </div>
       }
     >
-      <TranscriptionContent />
+      <TranscriptionContent key={id} id={id} />
     </Suspense>
   );
 }
