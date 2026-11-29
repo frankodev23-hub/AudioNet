@@ -24,6 +24,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import quote
+from uuid import UUID
 
 from dotenv import load_dotenv
 
@@ -67,6 +68,7 @@ from database import (
     get_transcription,
     delete_transcription,
     update_transcription_text,
+    rename_transcription_speaker,
 
     # Carpetas
     create_folder,
@@ -212,13 +214,27 @@ class TranscriptionUpdate(BaseModel):
     transcript_text: str
 
 
-class FolderCreate(BaseModel):
+class FolderGlossary(BaseModel):
+    glossary: list[str] | None = Field(default=None, max_length=30)
+
+    @field_validator("glossary")
+    @classmethod
+    def validate_glossary(cls, terms):
+        if terms is None:
+            return None
+        cleaned = list(dict.fromkeys(term.strip() for term in terms if term.strip()))
+        if any(len(term) > 60 or "\n" in term or "\r" in term for term in cleaned):
+            raise ValueError("Each glossary term must be a single line of up to 60 characters")
+        return cleaned
+
+
+class FolderCreate(FolderGlossary):
     name: str
     description: str | None = None
     color: str = Field(default="#64748b", pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
-class FolderUpdate(BaseModel):
+class FolderUpdate(FolderGlossary):
     name: str
     description: str | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
@@ -282,6 +298,7 @@ class ExportOptions(BaseModel):
     include_date: bool = True
     include_audio_info: bool = True
     include_timestamps: bool = False
+    include_speakers: bool = False
     include_page_numbers: bool = True
 
     # Información judicial
@@ -711,10 +728,11 @@ def runpod_headers():
     return {"Authorization": f"Bearer {RUNPOD_API_KEY}"}
 
 
-async def submit_runpod_job(client, audio_url, language):
+async def submit_runpod_job(client, audio_url, language, glossary, identify_speakers):
     response = await client.post(
         f"{RUNPOD_BASE_URL}/run",
-        json={"input": {"audio_url": audio_url, "language": language}},
+        json={"input": {"audio_url": audio_url, "language": language,
+                        "glossary": glossary, "identify_speakers": identify_speakers}},
         headers=runpod_headers(),
     )
     response.raise_for_status()
@@ -724,9 +742,9 @@ async def submit_runpod_job(client, audio_url, language):
     return job_id
 
 
-async def execute_transcription(audio_url: str, language: str):
+async def execute_transcription(audio_url: str, language: str, glossary, identify_speakers):
     async with httpx.AsyncClient(timeout=60) as client:
-        job_id = await submit_runpod_job(client, audio_url, language)
+        job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers)
 
         for _ in range(1800):
 
@@ -846,6 +864,8 @@ async def upload_and_transcribe(
     file: UploadFile = File(...),
     language: str = "es",
     background: bool = False,
+    folder_id: UUID | None = None,
+    identify_speakers: bool = False,
     current_user: dict = Depends(get_current_user)
 ):
 
@@ -865,6 +885,14 @@ async def upload_and_transcribe(
             background = True
         if background and not ASYNC_JOBS_ENABLED:
             raise HTTPException(status_code=503, detail="Background transcription is disabled")
+
+        glossary = []
+        if folder_id:
+            folders = await asyncio.to_thread(get_folders, user_id)
+            folder = next((entry for entry in folders if entry["id"] == str(folder_id)), None)
+            if not folder:
+                raise HTTPException(status_code=404, detail="Folder not found")
+            glossary = folder.get("glossary") or []
 
         if extension not in ALLOWED_EXTENSIONS:
             raise HTTPException(status_code=400, detail="Audio format not allowed")
@@ -902,7 +930,10 @@ async def upload_and_transcribe(
 
         object_key = create_audio_key(filename)
         tracked = await asyncio.to_thread(
-            complete_transcription, transcription_id, user_id, {"storage_key": object_key},
+            complete_transcription, transcription_id, user_id, {
+                "storage_key": object_key,
+                **({"folder_id": str(folder_id)} if folder_id else {}),
+            },
         )
         if not tracked:
             raise HTTPException(status_code=409, detail="Transcription is no longer active")
@@ -917,9 +948,9 @@ async def upload_and_transcribe(
             if background:
                 async with httpx.AsyncClient(timeout=20) as client:
                     provider_submission_started = True
-                    job_id = await submit_runpod_job(client, audio_url, language)
+                    job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers)
             else:
-                output = await execute_transcription(audio_url, language)
+                output = await execute_transcription(audio_url, language, glossary, identify_speakers)
         except httpx.HTTPError as error:
             status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
             logger.warning(
@@ -1252,7 +1283,8 @@ def add_folder(
             current_user["id"],
             data.name,
             data.description,
-            data.color
+            data.color,
+            data.glossary
         )
 
         return {
@@ -1287,7 +1319,8 @@ def edit_folder(
             current_user["id"],
             data.name,
             data.description,
-            data.color
+            data.color,
+            data.glossary
         )
 
         if not folder:
@@ -1984,6 +2017,25 @@ def transcription_detail(
 # =====================================================
 # ACTUALIZAR TRANSCRIPCIÓN
 # =====================================================
+
+class SpeakerName(BaseModel):
+    name: str = Field(max_length=80)
+
+
+@app.patch("/transcriptions/{transcription_id}/speakers/{speaker}")
+def rename_speaker(
+    transcription_id: UUID,
+    speaker: str,
+    data: SpeakerName,
+    current_user: dict = Depends(get_current_user),
+):
+    if not re.fullmatch(r"SPEAKER_[0-9]+", speaker):
+        raise HTTPException(status_code=422, detail="Invalid speaker")
+    name = data.name.strip() or None
+    if not rename_transcription_speaker(str(transcription_id), current_user["id"], speaker, name):
+        raise HTTPException(status_code=404, detail="Speaker not found")
+    return {"name": name}
+
 
 @app.patch("/transcriptions/{transcription_id}")
 def update_transcription(

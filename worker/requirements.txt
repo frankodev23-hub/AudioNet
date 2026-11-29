@@ -1,9 +1,6 @@
 runpod
-faster-whisper
+faster-whisper==1.2.1
 requests
-
---extra-index-url https://download.pytorch.org/whl/cu124
-torch==2.6.0
 
 transformers>=4.40,<5
 sentencepiece

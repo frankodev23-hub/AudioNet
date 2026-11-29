@@ -46,6 +46,7 @@ export interface ExportOptions extends Partial<Record<Field, string>> {
   include_date: boolean;
   include_audio_info: boolean;
   include_timestamps: boolean;
+  include_speakers: boolean;
   include_page_numbers: boolean;
   participants: string[];
   include_line_numbers: boolean;
@@ -56,7 +57,7 @@ interface Props {
   open: boolean;
   filename: string;
   text: string;
-  rows: { text: string; segment?: { start_time: number } }[];
+  rows: { text: string; segment?: { start_time: number }; speakerName?: string }[];
   exporting: boolean;
   error: string;
   onClose: () => void;
@@ -80,7 +81,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
   const [fields, setFields] = useState<Partial<Record<Field, string>>>({ title: t("Transcripción"), header: "AudioNet" });
   const [people, setPeople] = useState("");
   const [options, setOptions] = useState({
-    include_date: true, include_audio_info: true, include_timestamps: false,
+    include_date: true, include_audio_info: true, include_timestamps: false, include_speakers: false,
     include_page_numbers: true, include_line_numbers: false, include_participant_index: false,
   });
 
@@ -100,6 +101,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
   const activeFormat = formats.find(({ key }) => key === format)!;
   const participants = judicial ? people.split("\n").map((person) => person.trim()).filter(Boolean) : [];
   const canTime = rows.some(({ segment, text }) => segment && text.trim());
+  const canShowSpeakers = rows.some(({ speakerName, text }) => speakerName && text.trim());
   const visibleFields: Field[] = [...activeTemplate.fields];
   if (judicial) visibleFields.push(...Object.keys(caseFields) as (keyof typeof caseFields)[]);
   const payload: ExportOptions = {
@@ -107,17 +109,28 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
     title: "",
     ...Object.fromEntries(visibleFields.map((key) => [key, fields[key]?.trim() ?? ""])),
     include_timestamps: options.include_timestamps && canTime,
+    include_speakers: options.include_speakers && canShowSpeakers,
     include_page_numbers: options.include_page_numbers && !plain,
     include_line_numbers: options.include_line_numbers && judicial,
     include_participant_index: options.include_participant_index && judicial && !plain && participants.length > 0,
     participants,
   };
 
-  const body = (payload.include_timestamps
-    ? rows.flatMap(({ segment, text }) => segment && text.trim() ? [`[${timestamp(segment.start_time)}] ${text.trim()}`] : [])
-    : [text.trim()])
+  let capitalize = true;
+  const body = (payload.include_timestamps || payload.include_speakers
+    ? rows.flatMap(({ segment, text, speakerName }) => {
+        let line = text.trim();
+        if (!segment || !line) return [];
+        if (capitalize && /\p{L}/u.test(line)) {
+          line = line.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+          capitalize = false;
+        }
+        const time = payload.include_timestamps ? `[${timestamp(segment.start_time)}] ` : "";
+        const speaker = payload.include_speakers && speakerName ? `${speakerName}: ` : "";
+        return [time + speaker + line];
+      })
+    : [text.trim().replace(/\p{L}/u, (letter) => letter.toUpperCase())])
     .join("\n")
-    .replace(/\p{L}/u, (letter) => letter.toUpperCase())
     .split(/\r\n|\r|\n/);
   const numbered = payload.include_line_numbers && body.some(Boolean)
     ? body.map((line, index) => `${String(index + 1).padStart(4, "0")}  ${line}`)
@@ -227,8 +240,8 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
           </button>
         </header>
 
-        <div className="min-h-0 grow overflow-y-auto md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:overflow-hidden">
-          <fieldset disabled={exporting} className="min-w-0 space-y-5 p-4 md:overflow-y-auto md:p-6">
+        <div className="min-h-0 grow overflow-y-auto overscroll-contain md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:overflow-hidden">
+          <fieldset disabled={exporting} className="min-w-0 space-y-5 p-4 overscroll-contain md:overflow-y-auto md:p-6">
             <fieldset>
               <legend className="mb-2 text-sm font-semibold">{t("Formato del documento")}</legend>
               <div className="grid grid-cols-3 gap-2">
@@ -276,6 +289,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">{t("Opciones adicionales")}</h3>
               {canTime && toggle("include_timestamps", "Incluir marcas de tiempo")}
+              {canShowSpeakers && toggle("include_speakers", "Mostrar hablantes")}
               {!plain && toggle("include_page_numbers", "Numerar páginas")}
               {judicial && toggle("include_line_numbers", "Numerar las líneas de la transcripción")}
               {judicial && !plain && participants.length > 0 && toggle("include_participant_index", "Incluir índice de participantes")}
@@ -290,7 +304,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
               <h3 id="export-preview-title" className="grow text-sm font-semibold">{t("Vista previa")}</h3>
               <span className={`rounded-md px-2 py-1 text-xs font-semibold ${activeFormat.color}`}>.{format}</span>
             </div>
-            <div className="min-h-0 md:overflow-y-auto p-4 sm:p-6" tabIndex={0} aria-label={t("Vista previa")}>
+            <div className="min-h-0 overscroll-contain md:overflow-y-auto p-4 sm:p-6" tabIndex={0} aria-label={t("Vista previa")}>
               {plain ? (
                 <pre className="min-h-56 whitespace-pre-wrap wrap-anywhere rounded-xl border border-edge-slate-200 bg-surface p-4 font-mono text-xs leading-relaxed shadow-sm">{plainText}</pre>
               ) : (

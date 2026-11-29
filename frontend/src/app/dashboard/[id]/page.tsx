@@ -12,6 +12,8 @@ import ExportDialog, { type ExportOptions } from "@/components/ExportDialog";
 interface Segment {
   id: string;
   segment_order: number;
+  speaker?: string | null;
+  speaker_name?: string | null;
   start_time: number;
   end_time: number;
   text: string;
@@ -65,6 +67,23 @@ function capitalizeFirstRow(rows: TranscriptRow[]): TranscriptRow[] {
   return rows.map((row, index) => index === firstRow
     ? { ...row, text: row.text.replace(/\p{L}/u, (letter) => letter.toUpperCase()) }
     : row);
+}
+
+function subtitleTime(milliseconds: number, separator: string) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part) => String(part).padStart(2, "0")).join(":");
+  return clock + separator + String(milliseconds % 1000).padStart(3, "0");
+}
+
+function subtitleCues(rows: TranscriptRow[]) {
+  return rows.flatMap(({ segment, text }) => {
+    if (!segment || !text.trim()) return [];
+    const start = Math.round(segment.start_time * 1000);
+    const end = Math.round(segment.end_time * 1000);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) return [];
+    return [{ start, end, text: text.split(/\r?\n/).filter((line) => line.trim()).join("\n") }];
+  }).sort((left, right) => left.start - right.start);
 }
 
 function highlightSpokenWord(text: string, segment: Segment, currentTime: number) {
@@ -139,6 +158,14 @@ function TranscriptionContent({ id }: { id: string }) {
 
   const [showExport, setShowExport] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [speakerSaving, setSpeakerSaving] = useState(false);
+  const [speakerError, setSpeakerError] = useState("");
+
+  const [findText, setFindText] = useState("");
+  const [replacement, setReplacement] = useState("");
+  const [matchCase, setMatchCase] = useState(false);
+  const searchCursor = useRef(-1);
+  const [loopSegment, setLoopSegment] = useState<Segment | null>(null);
 
   const [audioUrl, setAudioUrl] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
@@ -636,6 +663,7 @@ function TranscriptionContent({ id }: { id: string }) {
 
   function closeAudioPlayer() {
     audioRef.current?.pause();
+    setLoopSegment(null);
     setAudioUrl("");
     setCurrentTime(0);
     setMediaDuration(null);
@@ -657,17 +685,43 @@ function TranscriptionContent({ id }: { id: string }) {
     audio.play().catch(() => setError("No se pudo reproducir el audio."));
   }
 
-  function seekToSegment(segment: Segment) {
+  function seekToSegment(segment: Segment, repeat = false) {
     const audio = audioRef.current;
 
     if (!audio || !audioUrl) return;
 
+    setLoopSegment(repeat ? segment : null);
     audio.currentTime = segment.start_time;
     setCurrentTime(segment.start_time);
 
     audio.play().catch(() => {
       setError(t("No se pudo reproducir el audio."));
     });
+  }
+
+  async function saveSpeakerName(speaker: string, name: string) {
+    const token = localStorage.getItem("audionet_access_token");
+    if (!token || speakerSaving) return;
+    setSpeakerSaving(true);
+    setSpeakerError("");
+    try {
+      const response = await fetch(`${API_URL}/transcriptions/${id}/speakers/${encodeURIComponent(speaker)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name }),
+      });
+      if (!response.ok) throw new Error();
+      const result: { name: string | null } = await response.json();
+      setData((current) => current && ({
+        ...current,
+        segments: current.segments.map((segment) => segment.speaker === speaker
+          ? { ...segment, speaker_name: result.name } : segment),
+      }));
+    } catch {
+      setSpeakerError(t("No se pudo guardar el nombre del hablante."));
+    } finally {
+      setSpeakerSaving(false);
+    }
   }
 
   async function exportTranscription(exportOptions: ExportOptions) {
@@ -770,6 +824,16 @@ function TranscriptionContent({ id }: { id: string }) {
 
   const savedRows = getTranscriptRows(data);
   const originalSegments = data.segments ?? [];
+  const speakers = new Map<string, { number: number; name: string | null }>();
+  for (const segment of originalSegments) {
+    if (segment.speaker && !speakers.has(segment.speaker)) {
+      speakers.set(segment.speaker, { number: speakers.size + 1, name: segment.speaker_name ?? null });
+    }
+  }
+  const speakerLabel = (speaker: string) => {
+    const entry = speakers.get(speaker);
+    return entry ? `${t("Hablante")} ${entry.number}` : t("Hablante");
+  };
   const hasContinuousEdit = originalSegments.length > 0 && !savedRows.some((row) => row.segment);
   const rows = capitalizeFirstRow(hasContinuousEdit
     ? originalSegments.map((segment) => ({ text: segment.text, segment }))
@@ -777,6 +841,33 @@ function TranscriptionContent({ id }: { id: string }) {
   const visibleRows = editing ? draftRows : rows;
   const timedRows = rows.some((row) => row.segment);
   const hasEdits = draftRows.some((row, index) => row.text !== rows[index]?.text);
+
+  const searchPattern = findText
+    ? new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), matchCase ? "gu" : "giu")
+    : null;
+  const matches = searchPattern
+    ? visibleRows.reduce((count, row) => count + [...row.text.matchAll(searchPattern)].length, 0)
+    : 0;
+  const cues = subtitleCues(capitalizeFirstRow(savedRows));
+
+  function downloadSubtitles(format: "srt" | "vtt") {
+    const vtt = format === "vtt";
+    const separator = vtt ? "." : ",";
+    const content = cues.map(({ start, end, text }, index) => {
+      const timing = `${subtitleTime(start, separator)} --> ${subtitleTime(end, separator)}`;
+      const body = vtt ? text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;") : text;
+      return [vtt ? null : index + 1, timing, body].filter((line) => line !== null).join("\n");
+    }).join("\n\n");
+    const blob = new Blob([vtt ? "WEBVTT\n\n" : "", content, "\n"], {
+      type: vtt ? "text/vtt;charset=utf-8" : "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${data?.filename.replace(/\.[^.]+$/, "") || "transcription"}.${format}`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   const totalPlaybackTime = mediaDuration ?? data.duration ?? 0;
 
@@ -951,7 +1042,13 @@ function TranscriptionContent({ id }: { id: string }) {
                         const duration = event.currentTarget.duration;
                         setMediaDuration(Number.isFinite(duration) ? duration : null);
                       }}
-                      onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                      onTimeUpdate={(event) => {
+                        const audio = event.currentTarget;
+                        if (loopSegment && !audio.paused && !audio.seeking && audio.currentTime >= loopSegment.end_time) {
+                          audio.currentTime = loopSegment.start_time;
+                        }
+                        setCurrentTime(audio.currentTime);
+                      }}
                       onSeeked={(event) => setCurrentTime(event.currentTarget.currentTime)}
                       onPlay={() => {
                         setHasPlayedAudio(true);
@@ -964,6 +1061,10 @@ function TranscriptionContent({ id }: { id: string }) {
                       }}
                       onRateChange={(event) => setPlaybackRate(event.currentTarget.playbackRate)}
                       onEnded={(event) => {
+                        if (loopSegment) {
+                          seekToSegment(loopSegment, true);
+                          return;
+                        }
                         setHasPlayedAudio(false);
                         setIsPlaying(false);
                         setCurrentTime(event.currentTarget.currentTime);
@@ -992,6 +1093,7 @@ function TranscriptionContent({ id }: { id: string }) {
                           disabled={!totalPlaybackTime}
                           onChange={(event) => {
                             if (!audioRef.current) return;
+                            setLoopSegment(null);
                             const time = Number(event.target.value);
                             audioRef.current.currentTime = time;
                             setCurrentTime(time);
@@ -1033,6 +1135,83 @@ function TranscriptionContent({ id }: { id: string }) {
                   </div>
                 )}
               </div>
+              <div className="flex flex-wrap items-center gap-2 border-b border-edge-slate-100 px-4 py-3 sm:px-6">
+                <label className="min-w-40 flex-1">
+                  <span className="sr-only">{t("Buscar en la transcripción")}</span>
+                  <input type="search" className={inputClass} value={findText}
+                    placeholder={t("Buscar en la transcripción")} onChange={(event) => {
+                      searchCursor.current = -1;
+                      setFindText(event.target.value);
+                    }} />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-copy-700">
+                  <input type="checkbox" checked={matchCase} onChange={(event) => {
+                    searchCursor.current = -1;
+                    setMatchCase(event.target.checked);
+                  }} />
+                  {t("Distinguir mayúsculas")}
+                </label>
+                {findText && <span role="status" className="text-xs text-copy-600">{matches} {t("coincidencias")}</span>}
+                {!editing && matches > 0 && (
+                  <button type="button" className={`${compactActionClass} border border-edge-indigo-200 text-copy-indigo-800`}
+                    onClick={() => {
+                      const marks = transcriptListRef.current?.querySelectorAll<HTMLElement>("mark[data-search-hit]");
+                      if (!marks?.length) return;
+                      searchCursor.current = (searchCursor.current + 1) % marks.length;
+                      const mark = marks[searchCursor.current];
+                      mark.scrollIntoView({ block: "nearest" });
+                      mark.focus({ preventScroll: true });
+                    }}>{t("Siguiente coincidencia")}</button>
+                )}
+                {editing ? (
+                  <>
+                    <label className="min-w-36 flex-1">
+                      <span className="sr-only">{t("Reemplazar con")}</span>
+                      <input className={inputClass} value={replacement} disabled={saving}
+                        placeholder={t("Reemplazar con")} onChange={(event) => setReplacement(event.target.value)} />
+                    </label>
+                    <button type="button" disabled={saving || !matches} className={`${compactActionClass} border border-edge-indigo-200 text-copy-indigo-800`}
+                      onClick={() => {
+                        if (!searchPattern) return;
+                        setDraftRows((current) => current.map((row) => ({
+                          ...row, text: row.text.replace(searchPattern, () => replacement),
+                        })));
+                      }}>{t("Reemplazar todo")}</button>
+                  </>
+                ) : cues.length > 0 && (
+                  <div role="group" aria-label={t("Exportar subtítulos")} className="flex gap-1">
+                    {(["srt", "vtt"] as const).map((format) => (
+                      <button key={format} type="button" className={`${compactActionClass} border border-edge-indigo-200 text-copy-indigo-800`}
+                        aria-label={`${t("Exportar subtítulos")} ${format.toUpperCase()}`}
+                        onClick={() => downloadSubtitles(format)}>{format.toUpperCase()}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {speakers.size > 0 && (
+                <details className="border-b border-edge-slate-100 px-4 py-3 text-sm sm:px-6">
+                  <summary className="cursor-pointer font-semibold text-copy-indigo-800">{t("Editar nombres de hablantes")}</summary>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {Array.from(speakers, ([speaker, { name }]) => (
+                      <form key={speaker} className="flex items-end gap-2" onSubmit={(event) => {
+                        event.preventDefault();
+                        const values = new FormData(event.currentTarget);
+                        void saveSpeakerName(speaker, String(values.get("name") ?? ""));
+                      }}>
+                        <label className="min-w-0 flex-1">
+                          <span className="text-xs text-copy-600">{speakerLabel(speaker)}</span>
+                          <input name="name" defaultValue={name ?? ""} maxLength={80} className={inputClass}
+                            placeholder={speakerLabel(speaker)} disabled={speakerSaving || editing} />
+                        </label>
+                        <button disabled={speakerSaving || editing} className={`${compactActionClass} border border-edge-indigo-200 text-copy-indigo-800`}>
+                          {t("Guardar")}
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                  {speakerError && <p role="alert" className="mt-2 text-copy-red-700">{speakerError}</p>}
+                </details>
+              )}
               {hasContinuousEdit && (
                 <p className="border-b border-edge-amber-100 bg-tint-amber-50 px-4 py-2.5 text-xs text-copy-amber-900 sm:px-6">
                   {t("Mostramos los segmentos con sus tiempos originales. La edición continua sigue disponible en el historial.")}
@@ -1042,13 +1221,31 @@ function TranscriptionContent({ id }: { id: string }) {
                 <ol ref={transcriptListRef} id="report-transcript-rows" className="max-h-[58vh] min-w-0 divide-y divide-edge-slate-100 overflow-y-auto">
                   {visibleRows.map(({ text, segment }, index) => {
                     const active = Boolean(segment && segment === activeSegment);
+                    const hits = searchPattern ? [...text.matchAll(searchPattern)] : [];
                     return (
                       <li key={segment?.id || index} ref={active ? activeRowRef : undefined} className={`grid min-w-0 items-start gap-2 py-3 sm:gap-3 ${segment ? "grid-cols-[5.25rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]" : "grid-cols-1"} ${active ? "bg-tint-indigo-50" : ""}`}>
                         {segment && (
+                          <div className="flex flex-wrap gap-1">
                           <button type="button" disabled={!audioUrl} onClick={() => seekToSegment(segment)}
                             className={`min-h-9 w-full rounded-lg px-1 font-mono text-xs font-semibold tabular-nums enabled:hover:ring-2 enabled:hover:ring-edge-indigo-200 disabled:cursor-default ${active ? "bg-indigo-700 text-white" : "bg-tint-indigo-50 text-copy-indigo-900"}`}>
                             {formatTime(segment.start_time)}
                           </button>
+                          {audioUrl && segment.end_time > segment.start_time && (
+                            <button type="button" aria-pressed={loopSegment === segment}
+                              aria-label={`${t("Repetir fragmento")} ${formatTime(segment.start_time)}`}
+                              title={t("Repetir fragmento")}
+                              onClick={() => loopSegment === segment ? setLoopSegment(null) : seekToSegment(segment, true)}
+                              className={`grid size-8 place-items-center rounded-lg border border-edge-indigo-200 ${loopSegment === segment ? "bg-indigo-700 text-white" : "text-copy-indigo-800"}`}>
+                              <AppIcon name="refresh" size={15} />
+                            </button>
+                          )}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                        {segment?.speaker && (
+                          <span className="text-xs font-semibold text-copy-indigo-700">
+                            {segment.speaker_name || speakerLabel(segment.speaker)}
+                          </span>
                         )}
                         {editing ? (
                           <textarea
@@ -1066,11 +1263,22 @@ function TranscriptionContent({ id }: { id: string }) {
                           />
                         ) : (
                           <p className="min-w-0 whitespace-pre-wrap break-words py-1.5 text-sm leading-6 text-copy-700">
-                            {active && segment
+                            {hits.length ? (
+                              <>
+                                {hits.map((hit, position) => (
+                                  <span key={hit.index}>
+                                    {text.slice(position ? hits[position - 1].index + hits[position - 1][0].length : 0, hit.index)}
+                                    <mark data-search-hit tabIndex={-1} className="rounded bg-tint-amber-50 text-copy-amber-900 ring-1 ring-edge-amber-100 focus:outline-2 focus:outline-indigo-600">{hit[0]}</mark>
+                                  </span>
+                                ))}
+                                {text.slice(hits[hits.length - 1].index + hits[hits.length - 1][0].length)}
+                              </>
+                            ) : active && segment
                               ? highlightSpokenWord(text, segment, currentTime)
                               : text || (!segment ? t("No hay texto disponible.") : "")}
                           </p>
                         )}
+                        </div>
                       </li>
                     );
                   })}
@@ -1333,7 +1541,12 @@ function TranscriptionContent({ id }: { id: string }) {
         open={showExport}
         filename={data.filename}
         text={data.transcript_text ?? ""}
-        rows={showExport ? getTranscriptRows(data) : []}
+        rows={showExport ? savedRows.map((row) => ({
+          ...row,
+          speakerName: row.segment?.speaker
+            ? row.segment.speaker_name || speakerLabel(row.segment.speaker)
+            : undefined,
+        })) : []}
         exporting={exporting}
         error={exportError}
         onClose={() => setShowExport(false)}
