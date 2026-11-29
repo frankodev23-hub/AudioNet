@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
+import Icon from "@/components/Icon";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function Home() {
@@ -60,129 +61,87 @@ export default function Home() {
     <>
       <AppHeader />
 
-      <main className="min-h-[calc(100vh-64px)] bg-[#F5F7FB] flex flex-col lg:flex-row">
-        {/* PANEL IZQUIERDO */}
-
-        <section className="hidden lg:flex lg:w-1/2 bg-[#101C36] relative overflow-hidden flex-col justify-between p-10 xl:p-16 text-white">
-          <div className="absolute w-[500px] h-[500px] rounded-full bg-blue-500/10 blur-3xl -top-40 -left-40" />
-          <div className="absolute w-[500px] h-[500px] rounded-full bg-indigo-500/10 blur-3xl bottom-0 right-0" />
-
-          <div className="relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center font-bold text-xl">
-                A
-              </div>
-
-              <span className="text-2xl font-semibold tracking-wide">
-                AudioNet
-              </span>
-            </div>
-          </div>
-
-          <div className="relative z-10 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/10 text-sm text-blue-200 mb-8">
-              <span className="w-2 h-2 rounded-full bg-green-400" />
-              {t("Inteligencia artificial para audio")}
-            </div>
-
-            <h1 className="text-4xl xl:text-6xl font-bold leading-tight mb-8">
-              {t("Tus audios.")}
-              <br />
-              {t("Tus palabras.")}
-              <br />
-              <span className="text-blue-400">{t("En texto.")}</span>
+      <main className="min-h-[calc(100vh-4.25rem)] bg-[#F6F7FB] font-sans text-[#101C36]">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:py-12">
+          <section className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-[#101C36] via-indigo-950 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-950/10 sm:p-9 lg:p-11 xl:p-14">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 -z-10 size-72 rounded-full bg-indigo-400/25 blur-3xl" />
+            <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl xl:text-6xl">
+              {t("Tus audios.")} <span className="text-indigo-200">{t("En texto.")}</span>
             </h1>
-
-            <p className="text-base xl:text-lg text-slate-300 leading-8 max-w-lg">
-              {t(
-                "Convierte tus grabaciones en transcripciones precisas. Organiza, edita y exporta todo desde una sola plataforma."
-              )}
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-indigo-50/85 sm:mt-4 sm:text-base">
+              {t("Convierte tus grabaciones en transcripciones precisas. Organiza, edita y exporta todo desde una sola plataforma.")}
             </p>
 
-            <div className="grid grid-cols-3 gap-4 xl:gap-6 mt-10 xl:mt-14 pt-8 border-t border-white/10">
-              <div>
-                <p className="text-2xl font-bold">IA</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  {t("Reconocimiento inteligente")}
-                </p>
+            <figure className="mt-8 hidden max-w-lg rounded-2xl border border-white/15 bg-white/10 p-5 sm:block">
+              <figcaption className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm font-semibold">
+                  {t("Ejemplo de transcripción")}
+                </span>
+                <span className="rounded-full bg-emerald-300/15 px-2.5 py-1 text-xs font-semibold text-emerald-100">
+                  {t("Completado")}
+                </span>
+              </figcaption>
+              <div aria-hidden="true" className="my-4 flex h-12 items-center gap-1 rounded-xl bg-indigo-950/45 px-4">
+                {[16, 28, 19, 35, 24, 13, 22, 30, 17, 32, 25, 36, 20, 11, 23, 30, 17, 26, 34, 19, 10, 18, 28, 15, 23, 12].map((height, index) => (
+                  <span key={index} style={{ height }} className="max-w-2 min-w-0 flex-1 rounded-full bg-indigo-300 odd:bg-indigo-200/75" />
+                ))}
+                <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-indigo-100">00:18</span>
               </div>
+              <blockquote className="text-sm leading-6 text-indigo-50/90">
+                {t("«Hoy revisamos el proyecto y acordamos los próximos pasos».")}
+              </blockquote>
+            </figure>
+          </section>
 
-              <div>
-                <p className="text-2xl font-bold">24/7</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  {t("Acceso a tu contenido")}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-2xl font-bold">Multi</p>
-                <p className="text-sm text-slate-400 mt-1">
-                  {t("Formatos de exportación")}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-10 text-sm text-slate-500">
-            © 2026 AudioNet. {t("Todos los derechos reservados.")}
-          </div>
-        </section>
-
-        {/* PANEL DE INICIO DE SESIÓN */}
-
-        <section className="w-full lg:w-1/2 flex items-center justify-center px-5 py-10 sm:px-8 sm:py-14 lg:p-12">
-          <div className="w-full max-w-md">
-            <div className="mb-8 sm:mb-10">
-              <p className="text-sm font-semibold text-blue-600 mb-3 uppercase tracking-wider">
-                {t("Bienvenido")}
-              </p>
-
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#17233D]">
-                {t("Iniciar sesión")}
+          <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9 lg:p-10 xl:p-12">
+            <div className="mb-6">
+              <h2 id="sign-in-title" className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon name="login" size={20} /></span>{t("Iniciar sesión")}
               </h2>
-
-              <p className="text-sm sm:text-base text-slate-500 mt-3 leading-6">
+              <p className="mt-2 text-sm leading-6 text-slate-600">
                 {t("Ingresa tus credenciales para acceder a tu cuenta.")}
               </p>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-6">
+            <form onSubmit={handleLogin} className="space-y-5">
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-slate-700">
                   {t("Correo electrónico")}
                 </label>
 
                 <input
+                  id="login-email"
                   type="email"
                   required
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nombre@correo.com"
-                  className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  placeholder={t("nombre@correo.com")}
+                  className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-slate-700">
                   {t("Contraseña")}
                 </label>
 
                 <div className="relative">
                   <input
+                    id="login-password"
                     type={showPassword ? "text" : "password"}
                     required
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t("Ingresa tu contraseña")}
-                    className="w-full h-12 sm:h-13 px-4 pr-20 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    className="w-full h-12 sm:h-13 px-4 pr-24 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-blue-600 hover:text-blue-800"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-indigo-600 hover:text-indigo-800"
                   >
                     {showPassword ? t("Ocultar") : t("Mostrar")}
                   </button>
@@ -190,7 +149,7 @@ export default function Home() {
               </div>
 
               {error && (
-                <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 break-words">
+                <div role="alert" className="audionet-feedback rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 break-words">
                   {t(error)}
                 </div>
               )}
@@ -198,7 +157,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-12 sm:h-13 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg shadow-blue-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full min-h-12 sm:h-13 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg shadow-indigo-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading
                   ? t("Verificando acceso...")
@@ -210,19 +169,13 @@ export default function Home() {
               {t("¿No tienes una cuenta?")}{" "}
               <Link
                 href="/register"
-                className="font-semibold text-blue-600 hover:text-blue-800"
+                className="font-semibold text-indigo-600 hover:text-indigo-800"
               >
                 {t("Regístrate gratis")}
               </Link>
             </div>
-
-            <div className="mt-10 pt-6 border-t border-slate-200">
-              <p className="text-center text-xs text-slate-400">
-                {t("Acceso seguro mediante autenticación de Supabase.")}
-              </p>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
     </>
   );

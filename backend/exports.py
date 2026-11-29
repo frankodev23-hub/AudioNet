@@ -34,26 +34,72 @@ PROFILES = {
 }
 
 
+EXPORT_ENGLISH = {
+    "País": "Country",
+    "Jurisdicción": "Jurisdiction",
+    "Tribunal / juzgado": "Court",
+    "Expediente / causa": "Case number",
+    "Tipo de procedimiento": "Type of proceeding",
+    "Partes": "Parties",
+    "Juez / magistrado": "Judge / magistrate",
+    "Fiscal": "Prosecutor",
+    "Abogados / defensores": "Attorneys / defense counsel",
+    "Secretario / funcionario": "Clerk / court officer",
+    "Fecha de audiencia": "Hearing date",
+    "Lugar de audiencia": "Hearing location",
+    "Número de audiencia / sesión": "Hearing / session number",
+    "Transcriptor": "Transcriber",
+    "Autor": "Author",
+    "Archivo de audio": "Audio file",
+    "Datos de identificación": "Case details",
+    "Participantes": "Participants",
+    "Transcripción": "Transcription",
+    "Fin de la transcripción.": "End of transcript.",
+    "Índice de participantes": "Participant index",
+    "Transcripción de la audiencia": "Hearing transcript",
+    "Página": "Page",
+    "Documento generado a partir de una grabación. No constituye por sí mismo una transcripción oficial o certificada.": "This document was generated from a recording. It does not, by itself, constitute an official or certified transcript.",
+    "Documento generado a partir de una grabación; no constituye por sí mismo una transcripción oficial o certificada.": "This document was generated from a recording and does not, by itself, constitute an official or certified transcript.",
+}
+
+
+def _label(options, label):
+    return EXPORT_ENGLISH.get(label, label) if options.get("locale") == "en" else label
+
+
 def format_time(seconds):
     seconds = int(seconds or 0)
     return f"{seconds // 3600:02}:{(seconds % 3600) // 60:02}:{seconds % 60:02}"
 
 
-def get_transcription_text(transcription, include_timestamps=False):
-    text = (transcription.get("transcript_text") or "").strip()
-    segments = transcription.get("segments") or []
-    original = " ".join((s.get("text") or "").strip() for s in segments).strip()
-
-    # Si el texto fue editado, se conserva la versión del usuario.
-    if text and original and text != original:
-        return text
-
-    if include_timestamps and segments:
-        return "\n".join(
-            f"[{format_time(s.get('start_time', s.get('start', 0)))}] {(s.get('text') or '').strip()}"
-            for s in segments if (s.get("text") or "").strip()
-        )
+def _capitalize_initial(text):
+    for index, character in enumerate(text):
+        if character.isalpha():
+            return text[:index] + character.upper() + text[index + 1:]
     return text
+
+
+def get_transcription_text(transcription, include_timestamps=False):
+    saved_text = transcription.get("transcript_text")
+    text = saved_text or ""
+    segments = transcription.get("segments") or []
+    if not include_timestamps or not segments:
+        return _capitalize_initial(text.strip())
+
+    segment_texts = [segment.get("text") or "" for segment in segments]
+    edited_lines = text.replace("\r\n", "\n").split("\n")
+    if saved_text is not None and len(edited_lines) == len(segments):
+        segment_texts = edited_lines
+    elif saved_text is not None and text.split() != " ".join(segment_texts).split():
+        # An older free-text edit may have no reliable timing alignment.
+        return _capitalize_initial(text.strip())
+
+    timed_text = "\n".join(
+        f"[{format_time(segment.get('start_time', segment.get('start', 0)))}] {line.strip()}"
+        for segment, line in zip(segments, segment_texts)
+        if line.strip()
+    )
+    return _capitalize_initial(timed_text)
 
 
 def _kind(options):
@@ -78,7 +124,7 @@ def _judicial_fields(options):
         ("Número de audiencia / sesión", "hearing_number"),
         ("Transcriptor", "transcriber"),
     ]
-    return [(label, str(options.get(key) or "").strip())
+    return [(_label(options, label), str(options.get(key) or "").strip())
             for label, key in fields if str(options.get(key) or "").strip()]
 
 
@@ -88,11 +134,11 @@ def _metadata(transcription, options):
         if options.get(key):
             result.append(str(options[key]))
     if options.get("author"):
-        result.append(f"Autor: {options['author']}")
+        result.append(f"{_label(options, 'Autor')}: {options['author']}")
     if options.get("include_date", True):
         result.append(datetime.now().strftime("%d/%m/%Y %H:%M"))
     if options.get("include_audio_info", True):
-        result.append(f"Archivo de audio: {transcription.get('filename', '')}")
+        result.append(f"{_label(options, 'Archivo de audio')}: {transcription.get('filename', '')}")
     return result
 
 
@@ -103,13 +149,13 @@ def generate_txt(transcription, options):
     if kind == "judicial":
         fields = _judicial_fields(options)
         if fields:
-            lines += ["", "DATOS DE IDENTIFICACIÓN"]
+            lines += ["", _label(options, "Datos de identificación").upper()]
             lines += [f"{label}: {value}" for label, value in fields]
         people = [str(x).strip() for x in (options.get("participants") or []) if str(x).strip()]
         if people:
-            lines += ["", "PARTICIPANTES"] + [f"- {x}" for x in people]
+            lines += ["", _label(options, "Participantes").upper()] + [f"- {x}" for x in people]
 
-    lines += ["", "TRANSCRIPCIÓN", ""]
+    lines += ["", _label(options, "Transcripción").upper(), ""]
     text = get_transcription_text(transcription, options.get("include_timestamps", False))
     if kind == "judicial" and options.get("include_line_numbers"):
         lines += [f"{i:04d}  {line}" for i, line in enumerate(text.splitlines(), 1)]
@@ -119,8 +165,8 @@ def generate_txt(transcription, options):
 
     if kind == "judicial":
         lines += [
-            "", "FIN DE LA TRANSCRIPCIÓN",
-            "Documento generado a partir de una grabación; no constituye por sí mismo una transcripción oficial o certificada."
+            "", _label(options, "Fin de la transcripción.").rstrip(".").upper(),
+            _label(options, "Documento generado a partir de una grabación; no constituye por sí mismo una transcripción oficial o certificada.")
         ]
     return "\n".join(lines).encode("utf-8")
 
@@ -151,7 +197,7 @@ def generate_docx(transcription, options):
     if options.get("include_page_numbers", True):
         footer = section.footer.paragraphs[0]
         footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        footer.add_run("Página ")
+        footer.add_run(_label(options, "Página") + " ")
         _page_field(footer)
 
     for item in _metadata(transcription, options):
@@ -165,21 +211,21 @@ def generate_docx(transcription, options):
     if kind == "judicial":
         fields = _judicial_fields(options)
         if fields:
-            document.add_heading("Datos de identificación", level=1)
+            document.add_heading(_label(options, "Datos de identificación"), level=1)
             for label, value in fields:
                 p = document.add_paragraph()
                 p.add_run(f"{label}: ").bold = True
                 p.add_run(value)
         people = [str(x).strip() for x in (options.get("participants") or []) if str(x).strip()]
         if people:
-            document.add_heading("Participantes", level=1)
+            document.add_heading(_label(options, "Participantes"), level=1)
             for person in people:
                 document.add_paragraph(person, style="List Bullet")
         if options.get("include_participant_index") and people:
-            document.add_heading("Índice de participantes", level=1)
+            document.add_heading(_label(options, "Índice de participantes"), level=1)
             for person in people:
                 document.add_paragraph(person)
-        document.add_heading("Transcripción de la audiencia", level=1)
+        document.add_heading(_label(options, "Transcripción de la audiencia"), level=1)
 
     normal = document.styles["Normal"]
     normal.font.name = font
@@ -208,9 +254,9 @@ def generate_docx(transcription, options):
     if kind == "judicial":
         p = document.add_paragraph()
         p.paragraph_format.space_before = Pt(16)
-        p.add_run("Fin de la transcripción.").italic = True
+        p.add_run(_label(options, "Fin de la transcripción.")).italic = True
         note = document.add_paragraph(
-            "Documento generado a partir de una grabación. No constituye por sí mismo una transcripción oficial o certificada."
+            _label(options, "Documento generado a partir de una grabación. No constituye por sí mismo una transcripción oficial o certificada.")
         )
         for run in note.runs:
             run.italic = True
@@ -221,11 +267,11 @@ def generate_docx(transcription, options):
     return output.getvalue()
 
 
-def _pdf_page_number(canvas, doc):
+def _pdf_page_number(canvas, doc, page_label):
     canvas.saveState()
     canvas.setFont("Helvetica", 9)
     canvas.setFillColor(colors.grey)
-    canvas.drawCentredString(letter[0] / 2, 0.4 * inch, f"Página {doc.page}")
+    canvas.drawCentredString(letter[0] / 2, 0.4 * inch, f"{page_label} {doc.page}")
     canvas.restoreState()
 
 
@@ -273,19 +319,19 @@ def generate_pdf(transcription, options):
     if kind == "judicial":
         fields = _judicial_fields(options)
         if fields:
-            elements.append(Paragraph("DATOS DE IDENTIFICACIÓN", heading_style))
+            elements.append(Paragraph(_label(options, "Datos de identificación").upper(), heading_style))
             for label, value in fields:
                 elements.append(Paragraph(f"<b>{escape(label)}:</b> {escape(value)}", body_style))
         people = [str(x).strip() for x in (options.get("participants") or []) if str(x).strip()]
         if people:
-            elements.append(Paragraph("PARTICIPANTES", heading_style))
+            elements.append(Paragraph(_label(options, "Participantes").upper(), heading_style))
             for person in people:
                 elements.append(Paragraph(f"• {escape(person)}", body_style))
         if options.get("include_participant_index") and people:
-            elements.append(Paragraph("ÍNDICE DE PARTICIPANTES", heading_style))
+            elements.append(Paragraph(_label(options, "Índice de participantes").upper(), heading_style))
             for person in people:
                 elements.append(Paragraph(escape(person), body_style))
-        elements.append(Paragraph("TRANSCRIPCIÓN DE LA AUDIENCIA", heading_style))
+        elements.append(Paragraph(_label(options, "Transcripción de la audiencia").upper(), heading_style))
     else:
         elements.append(Spacer(1, 12))
 
@@ -300,14 +346,20 @@ def generate_pdf(transcription, options):
 
     if kind == "judicial":
         elements.append(Spacer(1, 12))
-        elements.append(Paragraph("<i>Fin de la transcripción.</i>", body_style))
-        elements.append(Paragraph(
-            "<i>Documento generado a partir de una grabación. No constituye por sí mismo una transcripción oficial o certificada.</i>",
-            small_style
-        ))
+        elements.append(Paragraph(f'<i>{_label(options, "Fin de la transcripción.")}</i>', body_style))
+        disclaimer = _label(
+            options,
+            "Documento generado a partir de una grabación. No constituye por sí mismo una transcripción oficial o certificada.",
+        )
+        elements.append(Paragraph(f"<i>{escape(disclaimer)}</i>", small_style))
 
     if options.get("include_page_numbers", True):
-        doc.build(elements, onFirstPage=_pdf_page_number, onLaterPages=_pdf_page_number)
+        page_label = _label(options, "Página")
+
+        def draw_page_number(canvas, document):
+            _pdf_page_number(canvas, document, page_label)
+
+        doc.build(elements, onFirstPage=draw_page_number, onLaterPages=draw_page_number)
     else:
         doc.build(elements)
     return output.getvalue()

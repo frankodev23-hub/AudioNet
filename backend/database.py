@@ -183,26 +183,50 @@ def get_transcriptions(
     user_id: str,
     limit: int = 20,
     offset: int = 0,
-    include_deleted: bool = False
+    include_deleted: bool = False,
+    folder_id: str | None = None,
+    category_id: str | None = None,
+    tag_id: str | None = None
 ):
     _require_user(user_id)
 
+    fields = "*,transcription_tag_links(transcription_tags(id,name,color))"
     query = (
         supabase.table("transcriptions")
-        .select("*")
+        .select(fields)
         .eq("user_id", user_id)
     )
 
     if not include_deleted:
         query = query.eq("is_deleted", False)
 
-    response = (
-        query
-        .order("created_at", desc=True)
-        .range(offset, offset + limit - 1)
-        .execute()
-    )
+    if folder_id:
+        query = query.eq("folder_id", folder_id)
+    if category_id:
+        query = query.eq("category_id", category_id)
+    if tag_id:
+        linked = supabase.rpc("an_transcription_ids_for_tag", {
+            "p_user_id": user_id,
+            "p_tag_id": tag_id,
+            "p_limit": limit,
+            "p_offset": offset,
+            "p_include_deleted": include_deleted,
+        }).execute().data
+        ids = [row["transcription_id"] for row in linked]
+        if not ids:
+            return []
+        query = query.in_("id", ids)
+    else:
+        query = query.range(offset, offset + limit - 1)
 
+    response = query.order("created_at", desc=True).order("id", desc=True).execute()
+
+    for record in response.data:
+        record["tags"] = [
+            link["transcription_tags"]
+            for link in record.pop("transcription_tag_links", [])
+            if link.get("transcription_tags")
+        ]
     return response.data
 
 
@@ -378,7 +402,8 @@ def empty_trash(user_id: str):
 def create_folder(
     user_id: str,
     name: str,
-    description: str = None
+    description: str | None = None,
+    color: str = "#64748b"
 ):
     _require_user(user_id)
 
@@ -392,7 +417,8 @@ def create_folder(
         .insert({
             "user_id": user_id,
             "name": name,
-            "description": description
+            "description": description,
+            "color": color
         })
         .execute()
     )
@@ -418,19 +444,21 @@ def update_folder(
     folder_id: str,
     user_id: str,
     name: str,
-    description: str = None
+    description: str | None = None,
+    color: str | None = None
 ):
     name = name.strip()
 
     if not name:
         raise ValueError("Folder name is required")
 
+    changes = {"name": name, "description": description}
+    if color is not None:
+        changes["color"] = color
+
     response = (
         supabase.table("transcription_folders")
-        .update({
-            "name": name,
-            "description": description
-        })
+        .update(changes)
         .eq("id", folder_id)
         .eq("user_id", user_id)
         .execute()
