@@ -6,9 +6,9 @@ import ExportPreviewPages, { type PreviewParagraph } from "./ExportPreviewPages"
 import { useLanguage } from "./LanguageProvider";
 
 const formats = [
-  { key: "docx", label: "Word", icon: "file", color: "bg-blue-100 text-blue-800" },
-  { key: "pdf", label: "PDF", icon: "layers", color: "bg-rose-100 text-rose-800" },
-  { key: "txt", label: "Texto", icon: "menu", color: "bg-slate-200 text-slate-800" },
+  { key: "docx", label: "Word", icon: "file", color: "bg-tint-blue-100 text-copy-blue-800" },
+  { key: "pdf", label: "PDF", icon: "layers", color: "bg-tint-rose-100 text-copy-rose-800" },
+  { key: "txt", label: "Texto", icon: "menu", color: "bg-tint-slate-200 text-copy-800" },
 ] as const;
 
 const templates = {
@@ -63,7 +63,7 @@ interface Props {
   onExport: (options: ExportOptions) => void;
 }
 
-const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+const inputClass = "w-full rounded-xl border border-edge-slate-200 bg-surface px-3 py-2 text-sm text-copy-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-edge-indigo-100";
 const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-50";
 
 function timestamp(value: number) {
@@ -198,7 +198,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
 
   function field(key: Field, label: string) {
     return (
-      <label key={key} className="grid gap-1.5 text-sm font-medium text-slate-700">
+      <label key={key} className="grid gap-1.5 text-sm font-medium text-copy-700">
         {t(label)}
         <input className={inputClass} value={fields[key] ?? ""} onChange={(event) => setFields({ ...fields, [key]: event.target.value })} />
       </label>
@@ -207,7 +207,7 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
 
   function toggle(key: keyof typeof options, label: string) {
     return (
-      <label key={key} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:border-indigo-200">
+      <label key={key} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl border border-edge-slate-200 bg-surface px-3 py-2 text-sm text-copy-700 hover:border-edge-indigo-200">
         <input type="checkbox" checked={options[key]} onChange={(event) => setOptions({ ...options, [key]: event.target.checked })} className="size-4 shrink-0 accent-indigo-600" />
         {t(label)}
       </label>
@@ -217,12 +217,12 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
   return (
     <dialog ref={dialogRef} aria-labelledby="export-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!exporting) onClose(); }}
-      className="audionet-export-dialog fixed inset-x-0 bottom-0 top-auto m-0 max-h-[94dvh] w-full max-w-none overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-h-[90dvh] sm:w-[calc(100%_-_2rem)] sm:max-w-5xl sm:rounded-3xl">
+      className="audionet-export-dialog fixed inset-x-0 bottom-0 top-auto m-0 max-h-[94dvh] w-full max-w-none overflow-hidden rounded-t-3xl bg-surface text-copy-900 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:max-h-[90dvh] sm:w-[calc(100%_-_2rem)] sm:max-w-5xl sm:rounded-3xl">
       <form onSubmit={(event) => { event.preventDefault(); if (!exporting) onExport(payload); }} className="flex max-h-[94dvh] flex-col sm:max-h-[90dvh]">
-        <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon name="exportFile" /></span>
+        <header className="flex shrink-0 items-center gap-3 border-b border-edge-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint-indigo-50 text-copy-indigo-700"><Icon name="exportFile" /></span>
           <h2 id="export-dialog-title" className="grow text-lg font-bold tracking-tight sm:text-xl">{t("Exportar transcripción")}</h2>
-          <button type="button" aria-label={t("Cerrar")} data-tooltip={t("Cerrar")} onClick={onClose} disabled={exporting} className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+          <button type="button" aria-label={t("Cerrar")} data-tooltip={t("Cerrar")} onClick={onClose} disabled={exporting} className="grid size-10 shrink-0 place-items-center rounded-xl text-copy-500 hover:bg-tint-slate-100 disabled:opacity-50">
             <Icon name="close" />
           </button>
         </header>
@@ -233,10 +233,10 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
               <legend className="mb-2 text-sm font-semibold">{t("Formato del documento")}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {formats.map(({ key, label, icon, color }) => (
-                  <label key={key} className="flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-xl border border-slate-200 px-1 py-2 text-sm font-semibold hover:border-indigo-300 has-checked:border-indigo-500 has-checked:bg-indigo-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500">
+                  <label key={key} className="flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-xl border border-edge-slate-200 px-1 py-2 text-sm font-semibold hover:border-edge-indigo-300 has-checked:border-indigo-500 has-checked:bg-tint-indigo-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-500">
                     <input className="sr-only" type="radio" name="export-format" value={key} checked={format === key} onChange={() => setFormat(key)} />
                     <span className={`grid size-8 place-items-center rounded-lg ${color}`}><Icon name={icon} size={15} /></span>
-                    {t(label)} <span className="text-[11px] font-normal text-slate-500">.{key}</span>
+                    {t(label)} <span className="text-[11px] font-normal text-copy-500">.{key}</span>
                   </label>
                 ))}
               </div>
@@ -254,19 +254,19 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
             </div>
 
             {judicial && (
-              <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+              <div className="space-y-3 rounded-xl border border-edge-indigo-100 bg-tint-indigo-50/50 p-3">
                 <h3 className="text-sm font-semibold">{t("Identificación judicial")}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {field("court", caseFields.court)}
                   {field("case_number", caseFields.case_number)}
                 </div>
                 <details>
-                  <summary className="cursor-pointer text-sm font-semibold text-indigo-700">{t("Más datos judiciales")}</summary>
+                  <summary className="cursor-pointer text-sm font-semibold text-copy-indigo-700">{t("Más datos judiciales")}</summary>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     {Object.entries(caseFields).filter(([key]) => key !== "court" && key !== "case_number").map(([key, label]) => field(key as keyof typeof caseFields, label))}
                   </div>
                 </details>
-                <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+                <label className="grid gap-1.5 text-sm font-medium text-copy-700">
                   {t("Participantes")}
                   <textarea className={inputClass} value={people} rows={3} placeholder={t("Un participante por línea.")} onChange={(event) => setPeople(event.target.value)} />
                 </label>
@@ -284,15 +284,15 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
             </div>
           </fieldset>
 
-          <section aria-labelledby="export-preview-title" className="flex min-h-0 min-w-0 flex-col border-t border-slate-200 bg-slate-50 md:border-l md:border-t-0">
-            <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 px-4 py-3 text-slate-700 sm:px-6">
+          <section aria-labelledby="export-preview-title" className="flex min-h-0 min-w-0 flex-col border-t border-edge-slate-200 bg-tint-slate-50 md:border-l md:border-t-0">
+            <div className="flex shrink-0 items-center gap-2 border-b border-edge-slate-200 px-4 py-3 text-copy-700 sm:px-6">
               <Icon name="eye" size={17} />
               <h3 id="export-preview-title" className="grow text-sm font-semibold">{t("Vista previa")}</h3>
               <span className={`rounded-md px-2 py-1 text-xs font-semibold ${activeFormat.color}`}>.{format}</span>
             </div>
             <div className="min-h-0 md:overflow-y-auto p-4 sm:p-6" tabIndex={0} aria-label={t("Vista previa")}>
               {plain ? (
-                <pre className="min-h-56 whitespace-pre-wrap wrap-anywhere rounded-xl border border-slate-200 bg-white p-4 font-mono text-xs leading-relaxed shadow-sm">{plainText}</pre>
+                <pre className="min-h-56 whitespace-pre-wrap wrap-anywhere rounded-xl border border-edge-slate-200 bg-surface p-4 font-mono text-xs leading-relaxed shadow-sm">{plainText}</pre>
               ) : (
                 <ExportPreviewPages
                   paragraphs={paragraphs}
@@ -302,15 +302,15 @@ export default function ExportDialog({ open, filename, text, rows, exporting, er
                   pageLabel={t("Página")}
                 />
               )}
-              {!plain && <p className="mt-3 text-center text-xs text-slate-600">{t("La paginación final puede variar.")}</p>}
+              {!plain && <p className="mt-3 text-center text-xs text-copy-600">{t("La paginación final puede variar.")}</p>}
             </div>
           </section>
         </div>
 
-        <footer className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
-          {error && <p role="alert" className="audionet-feedback mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        <footer className="shrink-0 border-t border-edge-slate-200 bg-surface px-4 py-3 sm:px-6">
+          {error && <p role="alert" className="audionet-feedback mb-3 rounded-xl bg-tint-red-50 p-3 text-sm text-copy-red-800">{error}</p>}
           <div className="grid grid-cols-[auto_1fr] gap-2 sm:flex sm:justify-end">
-            <button type="button" className={`${actionClass} border border-slate-200 text-slate-700 hover:bg-slate-50`} disabled={exporting} onClick={onClose}>{t("Cancelar")}</button>
+            <button type="button" className={`${actionClass} border border-edge-slate-200 text-copy-700 hover:bg-tint-slate-50`} disabled={exporting} onClick={onClose}>{t("Cancelar")}</button>
             <button type="submit" disabled={exporting} className={`${actionClass} bg-indigo-600 text-white hover:bg-indigo-700`}>
               <Icon name="download" size={17} />{t(exporting ? "Generando documento..." : "Descargar documento")}
             </button>

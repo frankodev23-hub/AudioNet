@@ -32,10 +32,10 @@ from fastapi import (
 )
 
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 from exports import generate_txt, generate_docx, generate_pdf
 
@@ -188,6 +188,11 @@ security = HTTPBearer(auto_error=False)
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: SecretStr
+    new_password: SecretStr
 
 
 class RegisterRequest(BaseModel):
@@ -417,6 +422,53 @@ async def login(data: LoginRequest):
         )
 
 
+@app.post("/auth/change-password")
+async def change_password(data: ChangePasswordRequest, user: dict = Depends(get_current_user)):
+    current = data.current_password.get_secret_value()
+    new = data.new_password.get_secret_value()
+    if not current or len(current) > 1024 or not new.strip() or len(new.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="Revisa la contraseña actual y la nueva.")
+    if current == new:
+        raise HTTPException(status_code=400, detail="La contraseña nueva debe ser diferente.")
+    if not user.get("email"):
+        raise HTTPException(status_code=400, detail="La cuenta necesita un correo para cambiar la contraseña.")
+
+    headers = {"apikey": SUPABASE_ANON_KEY}
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            login_response = await client.post(
+                f"{SUPABASE_URL}/auth/v1/token?grant_type=password",
+                headers=headers,
+                json={"email": user["email"], "password": current},
+            )
+            if login_response.status_code == 429:
+                raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+            if login_response.status_code >= 500:
+                raise HTTPException(status_code=503, detail="El servicio de autenticación no está disponible.")
+            if not login_response.is_success:
+                raise HTTPException(status_code=400, detail="La contraseña actual es incorrecta.")
+
+            session = login_response.json()
+            if (session.get("user") or {}).get("id") != user["id"] or not session.get("access_token"):
+                raise HTTPException(status_code=503, detail="No se pudo verificar la sesión.")
+
+            updated = await client.put(
+                f"{SUPABASE_URL}/auth/v1/user",
+                headers={**headers, "Authorization": f"Bearer {session['access_token']}"},
+                json={"password": new},
+            )
+            if updated.status_code == 429:
+                raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+            if updated.status_code in (400, 422):
+                raise HTTPException(status_code=400, detail="La contraseña nueva no cumple los requisitos de seguridad.")
+            if not updated.is_success:
+                raise HTTPException(status_code=503, detail="No se pudo cambiar la contraseña.")
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(status_code=503, detail="El servicio de autenticación no está disponible.") from None
+
+    return Response(status_code=204)
+
+
 @app.post("/auth/register")
 async def register(data: RegisterRequest):
 
@@ -481,6 +533,51 @@ async def get_me(
         "id": current_user["id"],
         "email": current_user.get("email")
     }
+
+
+class UserPreferencesUpdate(BaseModel):
+    locale: Literal["es", "en"] | None = None
+    theme: Literal["light", "dark"] | None = None
+
+
+@app.get("/auth/preferences")
+async def get_preferences(response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    metadata = user.get("user_metadata") or {}
+    locale = metadata.get("audionet_locale")
+    theme = metadata.get("audionet_theme")
+    return {
+        "locale": locale if locale in ("es", "en") else None,
+        "theme": theme if theme in ("light", "dark") else None,
+    }
+
+
+@app.put("/auth/preferences")
+async def save_preferences(
+    data: UserPreferencesUpdate,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    user: dict = Depends(get_current_user),
+):
+    preferences = data.model_dump(exclude_none=True)
+    if not preferences:
+        raise HTTPException(status_code=400, detail="Selecciona una preferencia.")
+    metadata = user.get("user_metadata") or {}
+    changes = {f"audionet_{key}": value for key, value in preferences.items() if metadata.get(f"audionet_{key}") != value}
+    if changes:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                updated = await client.put(
+                    f"{SUPABASE_URL}/auth/v1/user",
+                    headers={"apikey": SUPABASE_ANON_KEY, "Authorization": f"Bearer {credentials.credentials}"},
+                    json={"data": changes},
+                )
+            if updated.status_code in (401, 403):
+                raise HTTPException(status_code=401, detail="Sesión expirada")
+            if not updated.is_success:
+                raise HTTPException(status_code=503, detail="No se pudo guardar la preferencia.")
+        except httpx.HTTPError:
+            raise HTTPException(status_code=503, detail="No se pudo guardar la preferencia.") from None
+    return preferences
 
 
 class UserProfileUpdate(BaseModel):

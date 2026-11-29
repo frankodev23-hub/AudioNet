@@ -91,23 +91,23 @@ export default function SiteInteractions({ children }: { children: ReactNode }) 
         {request && (
           <form onSubmit={handleSubmit}>
             <div className="flex items-start gap-3">
-              <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${danger ? "bg-red-100 text-red-800" : "bg-indigo-100 text-indigo-800"}`}>
+              <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${danger ? "bg-tint-red-100 text-copy-red-800" : "bg-tint-indigo-100 text-copy-indigo-800"}`}>
                 <Icon name={danger ? "trash" : isPrompt ? "copy" : "alert"} size={21} />
               </span>
               <div className="min-w-0">
-                <h2 id={titleId} className="text-lg font-bold text-slate-950">{heading}</h2>
-                <p id={messageId} className="mt-1 break-words text-sm leading-6 text-slate-700">
+                <h2 id={titleId} className="text-lg font-bold text-copy-950">{heading}</h2>
+                <p id={messageId} className="mt-1 break-words text-sm leading-6 text-copy-700">
                   {request.kind === "prompt" ? request.message : request.options.message}
                 </p>
               </div>
             </div>
             {request.kind === "prompt" && (
               <input ref={promptRef} type="text" defaultValue={request.initial} aria-labelledby={messageId}
-                className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600" />
+                className="mt-4 w-full rounded-xl border border-edge-slate-200 bg-surface px-3 py-2.5 text-sm text-copy-900 focus-visible:outline-2 focus-visible:outline-indigo-600" />
             )}
-            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-edge-slate-100 pt-4">
               <button type="button" onClick={() => finish(null)}
-                className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                className="min-h-11 rounded-xl border border-edge-slate-200 bg-surface px-4 text-sm font-semibold text-copy-700 hover:bg-tint-slate-50">
                 {t("Cancelar")}
               </button>
               <button type="submit" className={`min-h-11 rounded-xl px-4 text-sm font-semibold text-white ${danger ? "bg-red-700 hover:bg-red-800" : "bg-indigo-600 hover:bg-indigo-700"}`}>

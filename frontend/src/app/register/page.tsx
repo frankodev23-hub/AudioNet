@@ -74,7 +74,7 @@ export default function Register() {
     <>
       <AppHeader />
 
-      <main className="min-h-[calc(100vh-64px)] bg-[#F5F7FB] flex flex-col lg:flex-row">
+      <main className="min-h-[calc(100vh-64px)] bg-background flex flex-col lg:flex-row">
         {/* PANEL IZQUIERDO */}
 
         <section className="hidden lg:flex lg:w-1/2 bg-[#101C36] relative overflow-hidden flex-col justify-between p-10 xl:p-16 text-white">
@@ -119,28 +119,28 @@ export default function Register() {
             <div className="grid grid-cols-3 gap-4 xl:gap-6 mt-10 xl:mt-14 pt-8 border-t border-white/10">
               <div>
                 <p className="text-2xl font-bold">{t("IA")}</p>
-                <p className="text-sm text-slate-400 mt-1">
+                <p className="text-sm text-copy-400 mt-1">
                   {t("Reconocimiento inteligente")}
                 </p>
               </div>
 
               <div>
                 <p className="text-2xl font-bold">24/7</p>
-                <p className="text-sm text-slate-400 mt-1">
+                <p className="text-sm text-copy-400 mt-1">
                   {t("Acceso a tu contenido")}
                 </p>
               </div>
 
               <div>
                 <p className="text-2xl font-bold">Multi</p>
-                <p className="text-sm text-slate-400 mt-1">
+                <p className="text-sm text-copy-400 mt-1">
                   {t("Formatos de exportación")}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 text-sm text-slate-500">
+          <div className="relative z-10 text-sm text-copy-500">
             © 2026 AudioNet. {t("Todos los derechos reservados.")}
           </div>
         </section>
@@ -152,15 +152,15 @@ export default function Register() {
             {!success ? (
               <>
                 <div className="mb-8">
-                  <p className="text-sm font-semibold text-blue-600 mb-3 uppercase tracking-wider">
+                  <p className="text-sm font-semibold text-copy-blue-600 mb-3 uppercase tracking-wider">
                     {t("Únete a AudioNet")}
                   </p>
 
-                  <h2 className="text-2xl sm:text-3xl font-bold text-[#17233D]">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
                     {t("Crear una cuenta")}
                   </h2>
 
-                  <p className="text-sm sm:text-base text-slate-500 mt-3 leading-6">
+                  <p className="text-sm sm:text-base text-copy-500 mt-3 leading-6">
                     {t("Regístrate para comenzar a transcribir tus audios.")}
                   </p>
                 </div>
@@ -169,7 +169,7 @@ export default function Register() {
                   {/* NOMBRE */}
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    <label className="block text-sm font-semibold text-copy-700 mb-2">
                       {t("Nombre completo")}
                     </label>
 
@@ -180,14 +180,14 @@ export default function Register() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder={t("Tu nombre completo")}
-                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                     />
                   </div>
 
                   {/* CORREO */}
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    <label className="block text-sm font-semibold text-copy-700 mb-2">
                       {t("Correo electrónico")}
                     </label>
 
@@ -198,14 +198,14 @@ export default function Register() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={t("nombre@correo.com")}
-                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                     />
                   </div>
 
                   {/* CONTRASEÑA */}
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    <label className="block text-sm font-semibold text-copy-700 mb-2">
                       {t("Contraseña")}
                     </label>
 
@@ -217,14 +217,14 @@ export default function Register() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={t("Mínimo 8 caracteres")}
-                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                     />
                   </div>
 
                   {/* CONFIRMAR CONTRASEÑA */}
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    <label className="block text-sm font-semibold text-copy-700 mb-2">
                       {t("Confirmar contraseña")}
                     </label>
 
@@ -236,7 +236,7 @@ export default function Register() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t("Repite tu contraseña")}
-                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                      className="w-full h-12 sm:h-13 px-4 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                     />
                   </div>
 
@@ -246,7 +246,7 @@ export default function Register() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                      className="text-sm font-medium text-copy-blue-600 hover:text-copy-blue-800"
                     >
                       {showPassword
                         ? t("Ocultar contraseñas")
@@ -257,7 +257,7 @@ export default function Register() {
                   {/* ERROR */}
 
                   {error && (
-                    <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 break-words">
+                    <div className="rounded-xl bg-tint-red-50 border border-edge-red-200 p-4 text-sm text-copy-red-700 break-words">
                       {t(error)}
                     </div>
                   )}
@@ -276,11 +276,11 @@ export default function Register() {
                   </button>
                 </form>
 
-                <div className="mt-8 text-center text-sm text-slate-500">
+                <div className="mt-8 text-center text-sm text-copy-500">
                   {t("¿Ya tienes una cuenta?")}{" "}
                   <Link
                     href="/"
-                    className="font-semibold text-blue-600 hover:text-blue-800"
+                    className="font-semibold text-copy-blue-600 hover:text-copy-blue-800"
                   >
                     {t("Inicia sesión")}
                   </Link>
@@ -288,23 +288,23 @@ export default function Register() {
               </>
             ) : (
               <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-3xl">
+                <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-tint-green-100 flex items-center justify-center text-copy-green-600 text-3xl">
                   ✓
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#17233D]">
+                <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
                   {t("¡Cuenta creada!")}
                 </h2>
 
-                <p className="text-slate-500 mt-4 leading-7">
+                <p className="text-copy-500 mt-4 leading-7">
                   {t("Hemos enviado un correo de verificación a:")}
                 </p>
 
-                <p className="font-semibold text-[#17233D] mt-2 break-all">
+                <p className="font-semibold text-foreground mt-2 break-all">
                   {email}
                 </p>
 
-                <p className="text-slate-500 mt-4 leading-7">
+                <p className="text-copy-500 mt-4 leading-7">
                   {t(
                     "Revisa tu bandeja de entrada y confirma tu correo para comenzar a utilizar AudioNet."
                   )}
@@ -319,8 +319,8 @@ export default function Register() {
               </div>
             )}
 
-            <div className="mt-10 pt-6 border-t border-slate-200">
-              <p className="text-center text-xs text-slate-400">
+            <div className="mt-10 pt-6 border-t border-edge-slate-200">
+              <p className="text-center text-xs text-copy-400">
                 {t("Acceso seguro mediante autenticación de Supabase.")}
               </p>
             </div>

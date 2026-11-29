@@ -76,7 +76,7 @@ function highlightSpokenWord(text: string, segment: Segment, currentTime: number
   const progress = (currentTime - segment.start_time) / (segment.end_time - segment.start_time);
   const word = wordPositions[Math.min(wordPositions.length - 1, Math.max(0, Math.floor(progress * wordPositions.length)))];
   return parts.map((part, index) => index === word
-    ? <mark key={index} className="rounded-sm bg-amber-200 text-slate-950">{part}</mark>
+    ? <mark key={index} className="rounded-sm bg-tint-amber-200 text-copy-950">{part}</mark>
     : part);
 }
 
@@ -91,7 +91,7 @@ interface TranscriptionVersion {
 }
 
 const inputClass =
-  "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+  "w-full min-w-0 rounded-lg border border-edge-slate-200 bg-surface px-3 py-2.5 text-sm text-copy-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-edge-indigo-100";
 
 const buttonClass =
   "inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
@@ -741,8 +741,8 @@ function TranscriptionContent({ id }: { id: string }) {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F5F7FB]">
-        <p className="text-base text-slate-500">
+      <main className="flex min-h-screen items-center justify-center bg-background">
+        <p className="text-base text-copy-500">
           {t("Cargando transcripción...")}
         </p>
       </main>
@@ -751,15 +751,15 @@ function TranscriptionContent({ id }: { id: string }) {
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-[#F5F7FB] p-5 sm:p-8">
+      <main className="min-h-screen bg-background p-5 sm:p-8">
         <div className="mx-auto max-w-4xl">
-          <p className="mb-5 text-sm text-red-600">
+          <p className="mb-5 text-sm text-copy-red-600">
             {error ? t(error) : t("Transcripción no encontrada")}
           </p>
 
           <Link
             href="/dashboard"
-            className="text-sm font-semibold text-indigo-600 hover:underline"
+            className="text-sm font-semibold text-copy-indigo-600 hover:underline"
           >
             {t("Volver al dashboard")}
           </Link>
@@ -784,37 +784,37 @@ function TranscriptionContent({ id }: { id: string }) {
     {
       label: "Procesamiento",
       value: formatProcessingTime(data.processing_time_seconds),
-      color: "text-indigo-600",
+      color: "text-copy-indigo-600",
     },
     {
       label: "Duración",
       value: formatDuration(data.duration),
-      color: "text-indigo-600",
+      color: "text-copy-indigo-600",
     },
     {
       label: "Palabras",
       value: data.word_count ?? "--",
-      color: "text-slate-800",
+      color: "text-copy-800",
     },
     {
       label: "Caracteres",
       value: data.character_count ?? "--",
-      color: "text-slate-800",
+      color: "text-copy-800",
     },
     {
       label: "Sin espacios",
       value: data.character_count_no_whitespace ?? "--",
-      color: "text-slate-800",
+      color: "text-copy-800",
     },
     {
       label: "Párrafos",
       value: data.paragraph_count ?? "--",
-      color: "text-slate-800",
+      color: "text-copy-800",
     },
     {
       label: "Segmentos",
       value: data.segment_count ?? data.segments?.length ?? "--",
-      color: "text-slate-800",
+      color: "text-copy-800",
     },
     {
       label: "Velocidad",
@@ -822,21 +822,21 @@ function TranscriptionContent({ id }: { id: string }) {
         data.processing_speed != null
           ? `${data.processing_speed.toFixed(2)}×`
           : "--",
-      color: "text-green-600",
+      color: "text-copy-green-600",
     },
   ];
 
   return (
-    <main className="min-h-screen w-full bg-[#F6F7FB] font-sans text-[#101C36]">
+    <main className="min-h-screen w-full bg-page font-sans text-ink">
       <AppHeader />
 
       <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-        <Link href="/dashboard#history" className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline">
+        <Link href="/dashboard#history" className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-copy-indigo-700 hover:underline">
           <AppIcon name="back" size={16} />{t("Volver a transcripciones")}
         </Link>
         {/* ERROR */}
         {error && (
-          <div role="alert" className="audionet-feedback mb-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          <div role="alert" className="audionet-feedback mb-5 flex items-start justify-between gap-3 rounded-xl border border-edge-red-200 bg-tint-red-50 px-4 py-3 text-sm text-copy-red-600">
             <span className="break-words">{t(error)}</span>
             <button
               type="button"
@@ -851,10 +851,10 @@ function TranscriptionContent({ id }: { id: string }) {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-5">
-            <section aria-labelledby="report-segments" className="overflow-hidden rounded-3xl border border-indigo-100 bg-white shadow-sm">
-              <div className="flex flex-col gap-3 border-b border-indigo-100 bg-indigo-50/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <section aria-labelledby="report-segments" className="overflow-hidden rounded-3xl border border-edge-indigo-100 bg-surface shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-edge-indigo-100 bg-tint-indigo-50/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p id="report-segments" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                  <p id="report-segments" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-copy-indigo-700">
                     <AppIcon name="wave" size={18} />{t("Segmentos originales")}
                   </p>
 
@@ -862,7 +862,7 @@ function TranscriptionContent({ id }: { id: string }) {
                     {data.filename}
                   </h1>
 
-                  <p className="mt-2 text-sm text-slate-500">
+                  <p className="mt-2 text-sm text-copy-500">
                     {t("Idioma")}: {data.language || "--"} <span className="mx-1">·</span>
                     {t("Duración")}: {formatDuration(data.duration)}{" "}
                     <span className="mx-1">·</span>
@@ -874,7 +874,7 @@ function TranscriptionContent({ id }: { id: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={downloadAudio}
-                    className={`${compactActionClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
+                    className={`${compactActionClass} border border-edge-slate-200 bg-surface text-copy-700 hover:bg-tint-slate-50`}
                   >
                     <span className="inline-flex items-center justify-center gap-2"><AppIcon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar audio")}</span></span>
                   </button>
@@ -897,7 +897,7 @@ function TranscriptionContent({ id }: { id: string }) {
                           setDraftRows([]);
                           setEditing(false);
                           setError("");
-                        }} className={`${compactActionClass} border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50`}>
+                        }} className={`${compactActionClass} border border-edge-indigo-200 bg-surface text-copy-indigo-800 hover:bg-tint-indigo-50`}>
                           <AppIcon name="close" size={18} /><span className="sr-only sm:not-sr-only">{t("Cancelar")}</span>
                         </button>
                         <button type="button" onClick={saveTranscription} disabled={saving || !hasEdits}
@@ -910,21 +910,21 @@ function TranscriptionContent({ id }: { id: string }) {
                         setDraftRows(rows);
                         setEditing(true);
                         setError("");
-                      }} className={`${compactActionClass} inline-flex items-center gap-2 border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50`}>
+                      }} className={`${compactActionClass} inline-flex items-center gap-2 border border-edge-indigo-200 bg-surface text-copy-indigo-800 hover:bg-tint-indigo-50`}>
                         <AppIcon name="edit" size={18} /><span className="sr-only sm:not-sr-only">{t("Editar texto")}</span>
                       </button>
                     )}
                   </div>
                 </div>
               </div>
-              <div className="border-b border-slate-100 bg-white px-4 py-3 sm:px-6">
+              <div className="border-b border-edge-slate-100 bg-surface px-4 py-3 sm:px-6">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="flex items-center gap-2 text-base font-bold text-indigo-950">
+                  <h2 className="flex items-center gap-2 text-base font-bold text-copy-indigo-950">
                     <AppIcon name="headphones" />{t("Reproductor de audio")}
                   </h2>
 
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-copy-500">
                     {t(timedRows ? "Pulsa una marca de tiempo para escuchar ese segmento." : "Escucha y navega por los segmentos.")}
                   </p>
                 </div>
@@ -934,7 +934,7 @@ function TranscriptionContent({ id }: { id: string }) {
                   onClick={audioUrl ? closeAudioPlayer : loadAudioPlayer}
                   disabled={isAudioLoading}
                   data-tooltip={audioUrl ? t("Cerrar reproductor") : undefined}
-                  className={`${compactActionClass} gap-2 border border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
+                  className={`${compactActionClass} gap-2 border border-edge-indigo-200 bg-surface text-copy-indigo-800 hover:bg-tint-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
                 >
                   <AppIcon name={audioUrl ? "close" : isAudioLoading ? "clock" : "play"} size={18} />
                   <span className="sr-only sm:not-sr-only">{t(audioUrl ? "Cerrar reproductor" : isAudioLoading ? "Cargando audio..." : "Cargar reproductor")}</span>
@@ -942,7 +942,7 @@ function TranscriptionContent({ id }: { id: string }) {
               </div>
 
                 {audioUrl && (
-                  <div className="mt-3 rounded-2xl border border-indigo-100 bg-linear-to-br from-white to-indigo-50 p-3 sm:p-4">
+                  <div className="mt-3 rounded-2xl border border-edge-indigo-100 bg-linear-to-br from-surface to-tint-indigo-50 p-3 sm:p-4">
                     <audio
                       ref={audioRef}
                       src={audioUrl}
@@ -998,19 +998,19 @@ function TranscriptionContent({ id }: { id: string }) {
                           }}
                           className="block h-5 w-full cursor-pointer accent-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed"
                         />
-                        <div className="flex justify-between text-xs font-medium tabular-nums text-slate-600">
+                        <div className="flex justify-between text-xs font-medium tabular-nums text-copy-600">
                           <span>{formatTime(currentTime)}</span>
                           <span>{totalPlaybackTime ? formatTime(totalPlaybackTime) : "--:--"}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-indigo-100/80 pt-2">
+                    <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-edge-indigo-100/80 pt-2">
                       <div className="flex items-center gap-2">
                         <button type="button"
                           aria-label={t(muted ? "Activar sonido" : "Silenciar audio")}
                           onClick={() => { if (audioRef.current) audioRef.current.muted = !muted; }}
-                          className="grid size-9 place-items-center rounded-lg text-indigo-800 hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                          className="grid size-9 place-items-center rounded-lg text-copy-indigo-800 hover:bg-tint-indigo-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
                           <AppIcon name={muted || volume === 0 ? "mute" : "volume"} size={18} />
                         </button>
                         <input type="range" aria-label={t("Volumen")} min={0} max={1} step={0.05} value={muted ? 0 : volume}
@@ -1026,7 +1026,7 @@ function TranscriptionContent({ id }: { id: string }) {
                         onChange={(event) => {
                           if (audioRef.current) audioRef.current.playbackRate = Number(event.target.value);
                         }}
-                        className="min-h-9 rounded-lg border border-indigo-100 bg-white px-2 text-sm font-semibold text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                        className="min-h-9 rounded-lg border border-edge-indigo-100 bg-surface px-2 text-sm font-semibold text-copy-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600">
                         {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
                       </select>
                     </div>
@@ -1034,19 +1034,19 @@ function TranscriptionContent({ id }: { id: string }) {
                 )}
               </div>
               {hasContinuousEdit && (
-                <p className="border-b border-amber-100 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 sm:px-6">
+                <p className="border-b border-edge-amber-100 bg-tint-amber-50 px-4 py-2.5 text-xs text-copy-amber-900 sm:px-6">
                   {t("Mostramos los segmentos con sus tiempos originales. La edición continua sigue disponible en el historial.")}
                 </p>
               )}
               <div className="px-3 sm:px-6">
-                <ol ref={transcriptListRef} id="report-transcript-rows" className="max-h-[58vh] min-w-0 divide-y divide-slate-100 overflow-y-auto">
+                <ol ref={transcriptListRef} id="report-transcript-rows" className="max-h-[58vh] min-w-0 divide-y divide-edge-slate-100 overflow-y-auto">
                   {visibleRows.map(({ text, segment }, index) => {
                     const active = Boolean(segment && segment === activeSegment);
                     return (
-                      <li key={segment?.id || index} ref={active ? activeRowRef : undefined} className={`grid min-w-0 items-start gap-2 py-3 sm:gap-3 ${segment ? "grid-cols-[5.25rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]" : "grid-cols-1"} ${active ? "bg-indigo-50" : ""}`}>
+                      <li key={segment?.id || index} ref={active ? activeRowRef : undefined} className={`grid min-w-0 items-start gap-2 py-3 sm:gap-3 ${segment ? "grid-cols-[5.25rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]" : "grid-cols-1"} ${active ? "bg-tint-indigo-50" : ""}`}>
                         {segment && (
                           <button type="button" disabled={!audioUrl} onClick={() => seekToSegment(segment)}
-                            className={`min-h-9 w-full rounded-lg px-1 font-mono text-xs font-semibold tabular-nums enabled:hover:ring-2 enabled:hover:ring-indigo-200 disabled:cursor-default ${active ? "bg-indigo-700 text-white" : "bg-indigo-50 text-indigo-900"}`}>
+                            className={`min-h-9 w-full rounded-lg px-1 font-mono text-xs font-semibold tabular-nums enabled:hover:ring-2 enabled:hover:ring-edge-indigo-200 disabled:cursor-default ${active ? "bg-indigo-700 text-white" : "bg-tint-indigo-50 text-copy-indigo-900"}`}>
                             {formatTime(segment.start_time)}
                           </button>
                         )}
@@ -1065,7 +1065,7 @@ function TranscriptionContent({ id }: { id: string }) {
                             className={`${inputClass} min-w-0 resize-y`}
                           />
                         ) : (
-                          <p className="min-w-0 whitespace-pre-wrap break-words py-1.5 text-sm leading-6 text-slate-700">
+                          <p className="min-w-0 whitespace-pre-wrap break-words py-1.5 text-sm leading-6 text-copy-700">
                             {active && segment
                               ? highlightSpokenWord(text, segment, currentTime)
                               : text || (!segment ? t("No hay texto disponible.") : "")}
@@ -1079,13 +1079,13 @@ function TranscriptionContent({ id }: { id: string }) {
               </section>
 
             {/* HISTORIAL DE VERSIONES */}
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <section className="overflow-hidden rounded-2xl border border-edge-slate-200 bg-surface shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-edge-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-[#17233D]">
+                  <h2 className="text-base font-bold text-foreground">
                     {t("Historial de versiones")}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-copy-400">
                     {t("Consulta, compara y restaura versiones anteriores.")}
                   </p>
                 </div>
@@ -1094,7 +1094,7 @@ function TranscriptionContent({ id }: { id: string }) {
                   type="button"
                   onClick={loadVersions}
                   disabled={loadingVersions}
-                  className={`${compactActionClass} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}
+                  className={`${compactActionClass} border border-edge-slate-200 bg-surface text-copy-700 hover:bg-tint-slate-50`}
                 >
                   <AppIcon name="refresh" size={18} /><span className="sr-only sm:not-sr-only">{loadingVersions
                     ? t("Cargando...")
@@ -1104,17 +1104,17 @@ function TranscriptionContent({ id }: { id: string }) {
 
               <div className="p-4 sm:p-5">
                 {hasContinuousEdit && (
-                  <details className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-indigo-800">{t("Ver edición anterior")}</summary>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{data.transcript_text}</p>
+                  <details className="mb-4 rounded-xl border border-edge-slate-200 bg-tint-slate-50 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-semibold text-copy-indigo-800">{t("Ver edición anterior")}</summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-copy-700">{data.transcript_text}</p>
                   </details>
                 )}
                 {loadingVersions && versions.length === 0 ? (
-                  <p className="py-5 text-center text-sm text-slate-400">
+                  <p className="py-5 text-center text-sm text-copy-400">
                     {t("Cargando historial...")}
                   </p>
                 ) : versions.length === 0 ? (
-                  <p className="py-5 text-center text-sm text-slate-400">
+                  <p className="py-5 text-center text-sm text-copy-400">
                     {t("Todavía no hay versiones guardadas.")}
                   </p>
                 ) : (
@@ -1154,30 +1154,30 @@ function TranscriptionContent({ id }: { id: string }) {
                       {versions.map((version, index) => (
                         <div
                           key={version.id}
-                          className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-3 rounded-lg border border-edge-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-md bg-indigo-50 px-2 py-1 text-xs font-bold text-indigo-700">
+                              <span className="rounded-md bg-tint-indigo-50 px-2 py-1 text-xs font-bold text-copy-indigo-700">
                                 V{version.version_number}
                               </span>
 
                               {index === 0 && (
-                                <span className="rounded-md bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">
+                                <span className="rounded-md bg-tint-green-50 px-2 py-1 text-xs font-semibold text-copy-green-700">
                                   {t("Última versión guardada")}
                                 </span>
                               )}
 
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-copy-400">
                                 {t(version.change_type)}
                               </span>
                             </div>
 
-                            <p className="mt-1.5 text-xs text-slate-500">
+                            <p className="mt-1.5 text-xs text-copy-500">
                               {formatDateTime(version.created_at)}
                             </p>
 
-                            <p className="mt-1 text-xs text-slate-400">
+                            <p className="mt-1 text-xs text-copy-400">
                               {formatNumber(
                                 version.transcript_text?.length || 0
                               )}{" "}
@@ -1189,7 +1189,7 @@ function TranscriptionContent({ id }: { id: string }) {
                             <button
                               type="button"
                               onClick={() => viewVersion(version.id)}
-                              className={`${compactActionClass} border border-slate-200 text-slate-700 hover:bg-slate-50`}
+                              className={`${compactActionClass} border border-edge-slate-200 text-copy-700 hover:bg-tint-slate-50`}
                             >
                               <AppIcon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver")}</span>
                             </button>
@@ -1212,14 +1212,14 @@ function TranscriptionContent({ id }: { id: string }) {
               </div>
             </section>
           </div>
-          <aside aria-labelledby="processing-report" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-col gap-1.5 border-b border-slate-100 bg-indigo-50/50 px-4 py-3.5">
-              <h2 id="processing-report" className="flex items-center gap-2 text-base font-bold text-indigo-950">
+          <aside aria-labelledby="processing-report" className="overflow-hidden rounded-2xl border border-edge-slate-200 bg-surface shadow-sm">
+            <div className="flex flex-col gap-1.5 border-b border-edge-slate-100 bg-tint-indigo-50/50 px-4 py-3.5">
+              <h2 id="processing-report" className="flex items-center gap-2 text-base font-bold text-copy-indigo-950">
                 <AppIcon name="chart" size={18} />
                 {t("Reporte de procesamiento")}
               </h2>
 
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-copy-400">
                 {t("Finalizado")}: {formatDateTime(data.completed_at)}
               </p>
             </div>
@@ -1228,9 +1228,9 @@ function TranscriptionContent({ id }: { id: string }) {
               {reportCards.map((card) => (
                 <div
                   key={card.label}
-                  className="min-w-0 rounded-xl bg-slate-50 px-3 py-3"
+                  className="min-w-0 rounded-xl bg-tint-slate-50 px-3 py-3"
                 >
-                  <p className="break-words text-xs text-slate-600">
+                  <p className="break-words text-xs text-copy-600">
                     {t(card.label)}
                   </p>
 
@@ -1247,7 +1247,7 @@ function TranscriptionContent({ id }: { id: string }) {
           </aside>
         </div>
 
-        <div className="mt-5 pb-3 text-center text-xs text-slate-400">
+        <div className="mt-5 pb-3 text-center text-xs text-copy-400">
           AudioNet · {t("Transcripción")} {data.id}
         </div>
       </div>
@@ -1255,9 +1255,9 @@ function TranscriptionContent({ id }: { id: string }) {
       {/* MODAL DE VERSIONES */}
       {(showVersionContent || comparison) && (
         <div className="audionet-overlay fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[2px] sm:p-5">
-          <div className="audionet-modal-panel flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 sm:px-6">
-              <h2 className="text-lg font-bold text-[#17233D]">
+          <div className="audionet-modal-panel flex max-h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
+            <div className="flex items-center justify-between border-b border-edge-slate-200 px-4 py-4 sm:px-6">
+              <h2 className="text-lg font-bold text-foreground">
                 {comparison
                   ? t("Comparación de versiones")
                   : `${t("Versión")} ${
@@ -1273,7 +1273,7 @@ function TranscriptionContent({ id }: { id: string }) {
                   setComparison(null);
                 }}
                 aria-label={t("Cerrar")}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-2xl text-slate-400 hover:bg-slate-100"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-2xl text-copy-400 hover:bg-tint-slate-100"
               >
                 ×
               </button>
@@ -1286,16 +1286,16 @@ function TranscriptionContent({ id }: { id: string }) {
                     (version) => (
                       <div key={version.id} className="min-w-0">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="font-bold text-slate-700">
+                          <h3 className="font-bold text-copy-700">
                             V{version.version_number}
                           </h3>
 
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-copy-400">
                             {formatDateTime(version.created_at)}
                           </span>
                         </div>
 
-                        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-7 text-slate-700">
+                        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-edge-slate-200 bg-tint-slate-50 p-4 text-sm leading-7 text-copy-700">
                           {version.transcript_text}
                         </pre>
                       </div>
@@ -1304,11 +1304,11 @@ function TranscriptionContent({ id }: { id: string }) {
                 </div>
               ) : selectedVersion ? (
                 <>
-                  <div className="mb-3 text-xs text-slate-400">
+                  <div className="mb-3 text-xs text-copy-400">
                     {formatDateTime(selectedVersion.created_at)}
                   </div>
 
-                  <pre className="whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-7 text-slate-700">
+                  <pre className="whitespace-pre-wrap break-words rounded-lg border border-edge-slate-200 bg-tint-slate-50 p-4 text-sm leading-7 text-copy-700">
                     {selectedVersion.transcript_text}
                   </pre>
 
@@ -1351,7 +1351,7 @@ export default function TranscriptionPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center">
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-copy-500">
             {t("Cargando transcripción...")}
           </p>
         </div>

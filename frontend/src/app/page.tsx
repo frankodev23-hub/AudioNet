@@ -61,7 +61,7 @@ export default function Home() {
     <>
       <AppHeader />
 
-      <main className="min-h-[calc(100vh-4.25rem)] bg-[#F6F7FB] font-sans text-[#101C36]">
+      <main className="min-h-[calc(100vh-4.25rem)] bg-page font-sans text-ink">
         <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:py-12">
           <section className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-[#101C36] via-indigo-950 to-indigo-800 p-6 text-white shadow-xl shadow-indigo-950/10 sm:p-9 lg:p-11 xl:p-14">
             <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 -z-10 size-72 rounded-full bg-indigo-400/25 blur-3xl" />
@@ -83,7 +83,7 @@ export default function Home() {
               </figcaption>
               <div aria-hidden="true" className="my-4 flex h-12 items-center gap-1 rounded-xl bg-indigo-950/45 px-4">
                 {[16, 28, 19, 35, 24, 13, 22, 30, 17, 32, 25, 36, 20, 11, 23, 30, 17, 26, 34, 19, 10, 18, 28, 15, 23, 12].map((height, index) => (
-                  <span key={index} style={{ height }} className="max-w-2 min-w-0 flex-1 rounded-full bg-indigo-300 odd:bg-indigo-200/75" />
+                  <span key={index} style={{ height }} className="max-w-2 min-w-0 flex-1 rounded-full bg-indigo-300 odd:bg-tint-indigo-200/75" />
                 ))}
                 <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-indigo-100">00:18</span>
               </div>
@@ -93,19 +93,19 @@ export default function Home() {
             </figure>
           </section>
 
-          <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9 lg:p-10 xl:p-12">
+          <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-24 rounded-3xl border border-edge-slate-200 bg-surface p-6 shadow-sm sm:p-9 lg:p-10 xl:p-12">
             <div className="mb-6">
               <h2 id="sign-in-title" className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon name="login" size={20} /></span>{t("Iniciar sesión")}
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint-indigo-50 text-copy-indigo-700"><Icon name="login" size={20} /></span>{t("Iniciar sesión")}
               </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
+              <p className="mt-2 text-sm leading-6 text-copy-600">
                 {t("Ingresa tus credenciales para acceder a tu cuenta.")}
               </p>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-5">
               <div>
-                <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-slate-700">
+                <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-copy-700">
                   {t("Correo electrónico")}
                 </label>
 
@@ -117,12 +117,12 @@ export default function Home() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t("nombre@correo.com")}
-                  className="w-full h-12 sm:h-13 px-4 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full h-12 sm:h-13 px-4 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                 />
               </div>
 
               <div>
-                <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-slate-700">
+                <label htmlFor="login-password" className="mb-2 block text-sm font-semibold text-copy-700">
                   {t("Contraseña")}
                 </label>
 
@@ -135,13 +135,13 @@ export default function Home() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t("Ingresa tu contraseña")}
-                    className="w-full h-12 sm:h-13 px-4 pr-24 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                    className="w-full h-12 sm:h-13 px-4 pr-24 rounded-xl border border-edge-slate-200 bg-surface text-copy-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-copy-indigo-600 hover:text-copy-indigo-800"
                   >
                     {showPassword ? t("Ocultar") : t("Mostrar")}
                   </button>
@@ -149,7 +149,7 @@ export default function Home() {
               </div>
 
               {error && (
-                <div role="alert" className="audionet-feedback rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 break-words">
+                <div role="alert" className="audionet-feedback rounded-xl bg-tint-red-50 border border-edge-red-200 p-4 text-sm text-copy-red-700 break-words">
                   {t(error)}
                 </div>
               )}
@@ -165,11 +165,11 @@ export default function Home() {
               </button>
             </form>
 
-            <div className="mt-8 text-center text-sm text-slate-500">
+            <div className="mt-8 text-center text-sm text-copy-500">
               {t("¿No tienes una cuenta?")}{" "}
               <Link
                 href="/register"
-                className="font-semibold text-indigo-600 hover:text-indigo-800"
+                className="font-semibold text-copy-indigo-600 hover:text-copy-indigo-800"
               >
                 {t("Regístrate gratis")}
               </Link>
