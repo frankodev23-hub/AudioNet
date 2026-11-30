@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
 import Icon from "@/components/Icon";
+import { pendingSignupKey } from "@/lib/session";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function Register() {
@@ -58,6 +59,7 @@ export default function Register() {
         throw new Error(data.detail || "No se pudo crear la cuenta.");
       }
 
+      localStorage.setItem(pendingSignupKey, email.trim().toLowerCase());
       setSuccess(true);
     } catch (err) {
       setError(
@@ -313,6 +315,10 @@ export default function Register() {
                   {t(
                     "Revisa tu bandeja de entrada y confirma tu correo para comenzar a utilizar AudioNet."
                   )}
+                </p>
+
+                <p className="mt-4 rounded-xl bg-tint-indigo-50 p-3 text-sm font-semibold text-copy-indigo-800">
+                  {t("Confirma tu correo para recibir 10 minutos gratis de transcripción.")}
                 </p>
 
                 <Link

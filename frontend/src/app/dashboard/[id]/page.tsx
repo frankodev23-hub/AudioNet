@@ -34,6 +34,7 @@ interface Transcription {
   word_count?: number;
   paragraph_count?: number;
   segment_count?: number;
+  preview_limit_seconds?: number | null;
   processing_speed?: number;
   segments: Segment[];
 }
@@ -942,6 +943,12 @@ function TranscriptionContent({ id }: { id: string }) {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-5">
+            {!!data.preview_limit_seconds && (
+              <p className="mb-3 rounded-xl bg-tint-amber-50 p-3 text-sm text-copy-amber-900">
+                {t("Límite por saldo: primeros {duration} del audio.").replace("{duration}", formatTime(data.preview_limit_seconds))}{" "}
+                <Link href="/dashboard/account" className="font-semibold underline">{t("Comprar minutos para transcribir el audio completo")}</Link>
+              </p>
+            )}
             <section aria-labelledby="report-segments" className="overflow-hidden rounded-3xl border border-edge-indigo-100 bg-surface shadow-sm">
               <div className="flex flex-col gap-3 border-b border-edge-indigo-100 bg-tint-indigo-50/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="min-w-0">

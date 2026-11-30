@@ -1,4 +1,5 @@
 const tokenKey = "audionet_access_token";
+export const pendingSignupKey = "audionet_pending_signup_email";
 export const sessionChangedEvent = "audionet-session-changed";
 
 export function getSessionToken() {

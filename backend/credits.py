@@ -95,6 +95,16 @@ def reserve_transcription(user_id, filename, language, duration_seconds):
     }).execute().data
 
 
+def reserve_transcription_with_limit(user_id, filename, language, duration_seconds):
+    return supabase.rpc("reserve_transcription_with_limit", {
+        "p_user_id": user_id,
+        "p_filename": filename,
+        "p_language": language,
+        "p_seconds": duration_seconds,
+        "p_wallet": CREDIT_WALLET,
+    }).execute().data
+
+
 def expire_unsubmitted():
     supabase.rpc("expire_unsubmitted_transcriptions").execute()
 
@@ -190,6 +200,11 @@ def build_credits_router(get_current_user):
             "p_wallet": CREDIT_WALLET,
         }).execute().data
 
+        welcome_credit_granted = CREDIT_WALLET == "live" and bool(
+            supabase.table("welcome_credit_grants").select("user_id")
+            .eq("user_id", user_id).not_.is_("granted_at", "null").limit(1).execute().data
+        )
+
         def movements(kinds, offset):
             return (
                 supabase.table("credit_movements")
@@ -208,6 +223,7 @@ def build_credits_router(get_current_user):
         return {
             "mode": CREDITS_MODE,
             **summary,
+            "welcome_credit_granted": welcome_credit_granted,
             "available_seconds": summary["balance_seconds"] - summary["reserved_seconds"],
             "packs": available_recharge_packs(user_id),
             "recharges": recharges[:25],

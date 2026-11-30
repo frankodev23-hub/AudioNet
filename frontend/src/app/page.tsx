@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
 import Icon from "@/components/Icon";
+import { pendingSignupKey } from "@/lib/session";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export default function Home() {
@@ -17,6 +18,46 @@ export default function Home() {
 
   const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
+  useEffect(() => {
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    if (fragment.get("type") !== "signup") return;
+
+    const accessToken = fragment.get("access_token");
+    const refreshToken = fragment.get("refresh_token");
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+
+    async function finishSignup() {
+      setLoading(true);
+      try {
+        const pendingEmail = localStorage.getItem(pendingSignupKey);
+        if (!accessToken || !refreshToken || !pendingEmail) {
+          throw new Error();
+        }
+
+        const response = await fetch(`${API_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error();
+        const account = await response.json();
+        if (account.email?.toLowerCase() !== pendingEmail || localStorage.getItem(pendingSignupKey) !== pendingEmail) {
+          throw new Error();
+        }
+
+        localStorage.setItem("audionet_access_token", accessToken);
+        localStorage.setItem("audionet_refresh_token", refreshToken);
+        localStorage.removeItem(pendingSignupKey);
+        window.location.replace("/dashboard");
+      } catch {
+        setError("No pudimos iniciar sesión desde el enlace. Si tu correo ya está confirmado, ingresa con tu contraseña.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    void finishSignup();
+  }, [API_URL]);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,6 +85,9 @@ export default function Home() {
 
       localStorage.setItem("audionet_access_token", data.access_token);
       localStorage.setItem("audionet_refresh_token", data.refresh_token);
+      if (localStorage.getItem(pendingSignupKey) === email.trim().toLowerCase()) {
+        localStorage.removeItem(pendingSignupKey);
+      }
 
       window.location.href = data.account_state && data.account_state !== "active" ? "/estado-de-cuenta" : "/dashboard";
     } catch (err) {

@@ -233,9 +233,11 @@ def segments_with_speakers(segments, turns):
             yield row(group[0].start, group[-1].end, "".join(item.word for item in group), speaker)
 
 
-def transcribe_audio(audio_path, language=None, glossary=None, identify_speakers=False):
+def transcribe_audio(audio_path, language=None, glossary=None, identify_speakers=False, preview_limit=None):
     whisper = get_whisper_model()
-    audio = decode_audio(audio_path, sampling_rate=16000) if identify_speakers else audio_path
+    audio = decode_audio(audio_path, sampling_rate=16000) if identify_speakers or preview_limit else audio_path
+    if preview_limit:
+        audio = audio[:preview_limit * 16000]
     requested_language = (language or "").strip().lower()
     segments, info = whisper.transcribe(
         audio,
@@ -310,6 +312,9 @@ def handler(job):
         }
 
     language = data.get("language")
+    preview_limit = data.get("preview_limit_seconds")
+    if preview_limit is not None and (type(preview_limit) is not int or preview_limit <= 0):
+        return {"error": "Invalid audio time limit"}
 
     try:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -338,6 +343,7 @@ def handler(job):
                 language=language,
                 glossary=data.get("glossary"),
                 identify_speakers=data.get("identify_speakers") is True,
+                preview_limit=preview_limit,
             )
 
             logger.info(
