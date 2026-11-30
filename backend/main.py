@@ -728,11 +728,12 @@ def runpod_headers():
     return {"Authorization": f"Bearer {RUNPOD_API_KEY}"}
 
 
-async def submit_runpod_job(client, audio_url, language, glossary, identify_speakers):
+async def submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit=None):
     response = await client.post(
         f"{RUNPOD_BASE_URL}/run",
         json={"input": {"audio_url": audio_url, "language": language,
-                        "glossary": glossary, "identify_speakers": identify_speakers}},
+                        "glossary": glossary, "identify_speakers": identify_speakers,
+                        "preview_limit_seconds": preview_limit}},
         headers=runpod_headers(),
     )
     response.raise_for_status()
@@ -866,6 +867,7 @@ async def upload_and_transcribe(
     background: bool = False,
     folder_id: UUID | None = None,
     identify_speakers: bool = False,
+    allow_partial: bool = False,
     current_user: dict = Depends(get_current_user)
 ):
 
@@ -879,6 +881,7 @@ async def upload_and_transcribe(
     transcription_id = None
     object_key = None
     provider_submission_started = False
+    preview_limit = None
 
     try:
         if credits.CREDITS_MODE != "disabled":
@@ -914,9 +917,18 @@ async def upload_and_transcribe(
 
         if credits.CREDITS_MODE != "disabled":
             seconds = await asyncio.to_thread(credits.measure_audio_seconds, temp_path)
-            transcription_id = await asyncio.to_thread(
-                credits.reserve_transcription, user_id, filename, language, seconds,
-            )
+            if allow_partial:
+                reservation = await asyncio.to_thread(
+                    credits.reserve_transcription_with_limit, user_id, filename, language, seconds,
+                )
+                if reservation:
+                    transcription_id = reservation["id"]
+                    if reservation["seconds"] < seconds:
+                        preview_limit = reservation["seconds"]
+            else:
+                transcription_id = await asyncio.to_thread(
+                    credits.reserve_transcription, user_id, filename, language, seconds,
+                )
             if not transcription_id:
                 raise HTTPException(status_code=402, detail="Insufficient credit balance")
         else:
@@ -948,7 +960,7 @@ async def upload_and_transcribe(
             if background:
                 async with httpx.AsyncClient(timeout=20) as client:
                     provider_submission_started = True
-                    job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers)
+                    job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit)
             else:
                 output = await execute_transcription(audio_url, language, glossary, identify_speakers)
         except httpx.HTTPError as error:
@@ -967,7 +979,8 @@ async def upload_and_transcribe(
                 raise HTTPException(status_code=409, detail="Transcription is no longer active")
             response.status_code = 202
             response.headers["Location"] = f"/transcriptions/{transcription_id}"
-            return {"id": transcription_id, "status": "processing", "filename": filename}
+            return {"id": transcription_id, "status": "processing", "filename": filename,
+                    "preview_limit_seconds": preview_limit}
 
         result, segments, report = transcription_result(output, time.perf_counter() - processing_start)
         audio_duration = result["duration"]

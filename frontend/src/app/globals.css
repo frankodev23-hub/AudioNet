@@ -337,9 +337,14 @@ svg {
   }
 }
 
-/* Keep scrolling inside the export dialog, including when the pointer is on its backdrop. */
-html:has(.audionet-export-dialog[open]),
-html:has(.audionet-export-dialog[open]) body {
+.audionet-welcome-dialog {
+  width: min(31rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+}
+
+/* Contain scrolling in dialogs even when the pointer is on their backdrop. */
+html:has(:is(.audionet-export-dialog, .audionet-welcome-dialog)[open]),
+html:has(:is(.audionet-export-dialog, .audionet-welcome-dialog)[open]) body {
   overflow: hidden;
   overscroll-behavior: none;
 }

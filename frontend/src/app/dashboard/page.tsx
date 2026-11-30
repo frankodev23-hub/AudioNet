@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
 import { useSiteDialogs } from "@/components/SiteInteractions";
@@ -33,6 +33,7 @@ interface Transcription {
   processing_time_seconds?: number;
   word_count?: number;
   folder_id?: string | null;
+  preview_limit_seconds?: number | null;
   tags?: Tag[];
 }
 
@@ -64,6 +65,8 @@ export default function DashboardPage() {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const backgroundTranscription = process.env.NEXT_PUBLIC_ASYNC_TRANSCRIPTION === "true";
 
+  const [showWelcome, setShowWelcome] = useState(false);
+  const welcomeDialogRef = useRef<HTMLDialogElement>(null);
   const [availableSeconds, setAvailableSeconds] = useState<number | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -81,7 +84,7 @@ export default function DashboardPage() {
   const speakersAvailable = process.env.NEXT_PUBLIC_SPEAKER_DIARIZATION === "true";
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [uploadReceipt, setUploadReceipt] = useState<{ id: string; status: string } | null>(null);
+  const [uploadReceipt, setUploadReceipt] = useState<{ id: string; status: string; preview_limit_seconds?: number | null } | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [search, setSearch] = useState("");
@@ -171,12 +174,14 @@ export default function DashboardPage() {
   useEffect(() => {
     if (loading || !user) return;
     const controller = new AbortController();
+    const welcomeKey = `audionet_welcome_seen_${user.id}`;
 
     async function refreshBalance() {
       try {
         const response = await apiRequest("/credits/me", { signal: controller.signal, cache: "no-store" });
         const wallet = response.ok ? await response.json() : null;
         if (!controller.signal.aborted) {
+          setShowWelcome(Boolean(wallet?.welcome_credit_granted) && !localStorage.getItem(welcomeKey));
           setAvailableSeconds(Number.isFinite(wallet?.available_seconds) ? wallet.available_seconds : null);
         }
       } catch {
@@ -223,6 +228,21 @@ export default function DashboardPage() {
     };
   }, [apiRequest, hasProcessing]);
 
+  useEffect(() => {
+    const dialog = welcomeDialogRef.current;
+    if (!showWelcome || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [showWelcome]);
+
+  function dismissWelcome(startTranscribing = false) {
+    if (!user) return;
+    localStorage.setItem(`audionet_welcome_seen_${user.id}`, "1");
+    welcomeDialogRef.current?.close();
+    setShowWelcome(false);
+    if (startTranscribing) document.getElementById("audio-file")?.focus();
+  }
+
   async function handleUpload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selectedFile) { setError("Selecciona un archivo de audio."); return; }
@@ -234,7 +254,7 @@ export default function DashboardPage() {
     try {
       const formData = new FormData();
       formData.append("file", selectedFile);
-      const options = new URLSearchParams({ language, background: String(backgroundTranscription) });
+      const options = new URLSearchParams({ language, background: String(backgroundTranscription), allow_partial: "true" });
       const folder = uploadFolder ?? (viewMode === "folder" ? selectedGroupId : "");
       if (folder) options.set("folder_id", folder);
       if (speakersAvailable && identifySpeakers) options.set("identify_speakers", "true");
@@ -245,7 +265,7 @@ export default function DashboardPage() {
       }
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "No se pudo procesar el audio.");
-      setUploadReceipt({ id: result.id, status: result.status });
+      setUploadReceipt({ id: result.id, status: result.status, preview_limit_seconds: result.preview_limit_seconds });
       setSelectedFile(null);
       const input = document.getElementById("audio-file") as HTMLInputElement | null;
       if (input) input.value = "";
@@ -521,6 +541,36 @@ export default function DashboardPage() {
             <p className="mt-1 text-sm text-copy-500">{t("Administra tus audios y transcripciones desde un solo lugar.")}</p>
           </div>
 
+          {showWelcome && (
+            <dialog ref={welcomeDialogRef} className="audionet-dialog audionet-welcome-dialog"
+              aria-labelledby="welcome-title" aria-describedby="welcome-summary"
+              onCancel={(event) => {
+                event.preventDefault();
+                dismissWelcome();
+              }}>
+              <div className="relative rounded-2xl bg-linear-to-br from-indigo-700 via-indigo-600 to-violet-700 px-5 pb-7 pt-8 text-center text-white sm:px-7">
+                <button type="button" onClick={() => dismissWelcome()} aria-label={t("Cerrar")}
+                  className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white/15 hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2">
+                  <Icon name="close" size={18} />
+                </button>
+                <span className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-white/25 bg-white/15">
+                  <Icon name="wave" size={28} />
+                </span>
+                <h2 id="welcome-title" className="text-2xl font-bold tracking-tight">{t("¡Bienvenido a AudioNet!")}</h2>
+                <p className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{t("10 minutos gratis")}</p>
+              </div>
+              <div className="space-y-5 px-2 pb-2 pt-5 text-center sm:px-4">
+                <p id="welcome-summary" className="text-sm leading-relaxed text-copy-700">
+                  {t("Sube tu primer audio, revisa la transcripción y descárgala en Word, PDF o TXT. No necesitas registrar una tarjeta.")}
+                </p>
+                <button type="button" autoFocus onClick={() => dismissWelcome(true)}
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+                  <Icon name="upload" size={18} />{t("Comenzar a transcribir")}
+                </button>
+              </div>
+            </dialog>
+          )}
+
           {error && <div role="alert" className="audionet-feedback mb-4 flex flex-col gap-3 rounded-xl border border-edge-red-200 bg-tint-red-50 px-4 py-3 text-sm text-copy-red-700 sm:flex-row sm:items-center sm:justify-between"><span className="break-words">{t(error)}</span><button type="button" onClick={loadDashboard} disabled={loading} className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-3 font-semibold hover:bg-tint-red-100 disabled:opacity-50 sm:self-auto"><Icon name="refresh" size={15} />{t("Reintentar")}</button></div>}
           {message && <div role="status" className="audionet-feedback mb-4 rounded-xl border border-edge-emerald-200 bg-tint-emerald-50 px-4 py-3 text-sm text-copy-emerald-700">{t(message)}</div>}
 
@@ -528,6 +578,9 @@ export default function DashboardPage() {
             <div className="min-w-0 space-y-5">
               <section className="min-w-0 rounded-2xl border border-edge-indigo-200 bg-gradient-to-br from-tint-indigo-50 to-surface p-4 shadow-sm sm:p-6">
                 <div className="mb-4 flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint-indigo-50 text-copy-indigo-600"><Icon name="upload" size={18} /></div><div><h2 className="text-lg font-bold sm:text-xl">{t("Nueva transcripción")}</h2><p className="mt-0.5 text-xs text-copy-500 sm:text-sm">{t("Selecciona un archivo de audio para convertirlo en texto.")}</p></div></div>
+                {availableSeconds !== null && (
+                  <p className="mb-3 text-sm text-copy-600">{t("Si el audio supera tu saldo, se transcribirá desde el inicio hasta los minutos disponibles.")}</p>
+                )}
                 <form onSubmit={handleUpload} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <div
                     className="flex min-w-0 flex-col items-center rounded-xl border border-dashed border-edge-indigo-300 bg-surface/70 px-4 py-5 text-center sm:col-span-2"
@@ -588,6 +641,12 @@ export default function DashboardPage() {
                   <p role="alert" className="audionet-feedback mt-4 rounded-lg bg-tint-amber-50 px-3 py-2 text-sm text-copy-amber-900">
                     {t("No tienes saldo suficiente para este audio.")} {" "}
                     <Link href="/dashboard/account" className="font-semibold underline">{t("Ir a recargar")}</Link>
+                  </p>
+                )}
+                {!!uploadReceipt?.preview_limit_seconds && uploadStatus !== "failed" && (
+                  <p role="status" className="mt-4 rounded-lg bg-tint-amber-50 px-3 py-2 text-sm text-copy-amber-900">
+                    {t("Límite por saldo: primeros {duration} del audio.").replace("{duration}", formatDuration(uploadReceipt.preview_limit_seconds))}{" "}
+                    <Link href="/dashboard/account" className="font-semibold underline">{t("Comprar minutos para transcribir el audio completo")}</Link>
                   </p>
                 )}
                 <div role="status">
@@ -710,7 +769,7 @@ export default function DashboardPage() {
                               <span className={`inline-flex w-fit shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold ${status.className}`}><Icon name={status.icon} size={11} />{status.label}</span>
                             </div>
 
-                            {viewMode !== "trash" && (
+                            {viewMode !== "trash" && item.status !== "failed" && (
                               <div className="flex flex-wrap items-center gap-2">
                                 {chips.map(({ type, label, value, color: storedColor, ...metadata }) => {
                                   const extra = "extra" in metadata ? metadata.extra : 0;
@@ -743,7 +802,7 @@ export default function DashboardPage() {
                             )}
                           </div>
 
-                          {viewMode !== "trash" && itemControl && (
+                          {viewMode !== "trash" && item.status !== "failed" && itemControl && (
                             <div id={controlsId} className="mx-3 space-y-2 rounded-xl border border-edge-indigo-200 bg-tint-indigo-50/70 p-3 sm:mx-4">
                               {itemControl === "folder" && (
                                 <>
@@ -805,9 +864,9 @@ export default function DashboardPage() {
                               <button onClick={() => restoreItem(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-tint-emerald-50 px-3 text-xs font-semibold text-copy-emerald-700 hover:bg-tint-emerald-100"><Icon name="restore" size={18} /><span className="sr-only sm:not-sr-only">{t("Restaurar")}</span></button>
                               <button onClick={() => permanentlyDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg px-3 text-xs font-semibold text-copy-red-600 hover:bg-tint-red-50"><Icon name="binClear" size={18} /><span className="sr-only sm:not-sr-only">{t("Eliminar definitivamente")}</span></button>
                             </> : <>
-                              {item.status !== "processing" && <Link href={`/dashboard/${item.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white hover:bg-indigo-800"><Icon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver reporte")}</span></Link>}
+                              {item.status === "completed" && <Link href={`/dashboard/${item.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white hover:bg-indigo-800"><Icon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver reporte")}</span></Link>}
                               {item.status === "completed" && <button onClick={() => handleDownload(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar")}</span></button>}
-                              {item.status !== "processing" && <button onClick={() => handleDuplicate(item)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="copy" size={18} /><span className="sr-only sm:not-sr-only">{t("Duplicar")}</span></button>}
+                              {item.status === "completed" && <button onClick={() => handleDuplicate(item)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="copy" size={18} /><span className="sr-only sm:not-sr-only">{t("Duplicar")}</span></button>}
                               <button onClick={() => handleDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-red-200 bg-surface px-2 text-xs font-semibold text-copy-red-700 hover:bg-tint-red-50"><Icon name="trash" size={18} /><span className="sr-only sm:not-sr-only">{t("Papelera")}</span></button>
                             </>}
                           </div>
