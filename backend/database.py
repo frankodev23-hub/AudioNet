@@ -1079,12 +1079,13 @@ def get_user_usage(user_id: str):
 
     return response.data[0]
 
-def register_transcription_job(transcription_id, user_id, provider_job_id, storage_key):
+def register_transcription_job(transcription_id, user_id, provider_job_id, storage_key, checkpoint_enabled=False):
     return supabase.rpc("register_transcription_job", {
         "p_transcription_id": transcription_id,
         "p_user_id": user_id,
         "p_provider_job_id": provider_job_id,
         "p_storage_key": storage_key,
+        **({"p_checkpoint_enabled": True} if checkpoint_enabled else {}),
     }).execute().data
 
 

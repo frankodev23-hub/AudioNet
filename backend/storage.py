@@ -68,3 +68,14 @@ def delete_audio(object_key: str):
         Bucket=R2_BUCKET_NAME,
         Key=object_key
     )
+
+def transcription_checkpoint_key(transcription_id: str):
+    return f"transcription-checkpoints/{transcription_id}.json"
+
+
+def generate_checkpoint_upload_url(transcription_id: str, expiration=21600):
+    return s3.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": R2_BUCKET_NAME, "Key": transcription_checkpoint_key(transcription_id)},
+        ExpiresIn=expiration,
+    )

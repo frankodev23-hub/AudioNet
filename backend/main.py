@@ -50,6 +50,8 @@ from storage import (
     upload_audio,
     create_audio_key,
     generate_download_url,
+    generate_checkpoint_upload_url,
+    transcription_checkpoint_key,
     delete_audio
 )
 
@@ -116,6 +118,7 @@ from database import (
 
 load_dotenv(Path(__file__).parent / ".env")
 
+CANCELLABLE_JOBS_ENABLED = os.getenv("AUDIONET_CANCELLABLE_JOBS", "false").lower() == "true"
 ASYNC_JOBS_ENABLED = os.getenv("AUDIONET_ASYNC_JOBS", "false").lower() == "true"
 
 
@@ -728,12 +731,12 @@ def runpod_headers():
     return {"Authorization": f"Bearer {RUNPOD_API_KEY}"}
 
 
-async def submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit=None):
+async def submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit=None, checkpoint_url=None):
     response = await client.post(
         f"{RUNPOD_BASE_URL}/run",
         json={"input": {"audio_url": audio_url, "language": language,
                         "glossary": glossary, "identify_speakers": identify_speakers,
-                        "preview_limit_seconds": preview_limit}},
+                        "preview_limit_seconds": preview_limit, "checkpoint_upload_url": checkpoint_url}},
         headers=runpod_headers(),
     )
     response.raise_for_status()
@@ -814,16 +817,62 @@ def transcription_result(output, processing_time):
     }, segments, report
 
 
+async def clear_transcription_checkpoint(job):
+    if job.get("checkpoint_enabled"):
+        try:
+            await asyncio.to_thread(delete_audio, transcription_checkpoint_key(job["transcription_id"]))
+        except Exception:
+            logger.warning("Could not remove transcription checkpoint")
+
+
+async def finish_cancelled_transcription(client, job):
+    key = transcription_checkpoint_key(job["transcription_id"])
+    checkpoint = await client.get(generate_download_url(key, expiration=60))
+    if checkpoint.status_code == 404:
+        finished = await asyncio.to_thread(
+            finish_transcription_job, job, {"cancelled": True}, error="Cancelled before any text was saved",
+        )
+    else:
+        checkpoint.raise_for_status()
+        result, segments, _ = transcription_result(checkpoint.json(), 0)
+        if not segments or not result["transcript_text"].strip() or result["duration"] <= 0:
+            finished = await asyncio.to_thread(
+                finish_transcription_job, job, {"cancelled": True}, error="Cancelled before any text was saved",
+            )
+        else:
+            result["cancelled"] = True
+            finished = await asyncio.to_thread(finish_transcription_job, job, result, segments)
+    if finished:
+        await clear_transcription_checkpoint(job)
+
+
 async def poll_transcription_job(client, job):
     try:
         job_id = quote(job["provider_job_id"], safe="")
         response = await client.get(f"{RUNPOD_BASE_URL}/status/{job_id}", headers=runpod_headers())
+        cancel_requested = bool(job.get("cancel_requested_at"))
         if response.status_code == 404:
-            await asyncio.to_thread(finish_transcription_job, job, error="Runpod job expired or was removed")
+            if cancel_requested:
+                await finish_cancelled_transcription(client, job)
+            elif await asyncio.to_thread(finish_transcription_job, job, error="Runpod job expired or was removed"):
+                await clear_transcription_checkpoint(job)
             return
         response.raise_for_status()
         data = response.json()
         status = data.get("status")
+        if cancel_requested:
+            if status in {"IN_QUEUE", "IN_PROGRESS"}:
+                cancellation = await client.post(f"{RUNPOD_BASE_URL}/cancel/{job_id}", headers=runpod_headers())
+                cancellation.raise_for_status()
+                status = cancellation.json().get("status")
+            if status in {"CANCELLED", "CANCELED", "FAILED", "TIMED_OUT"}:
+                await finish_cancelled_transcription(client, job)
+                return
+            if status != "COMPLETED":
+                return
+            # A completed status returned by /cancel may not include the output.
+            if data.get("status") != "COMPLETED":
+                return
         if status == "COMPLETED":
             try:
                 elapsed = (float(data.get("delayTime") or 0) + float(data.get("executionTime") or 0)) / 1000
@@ -834,13 +883,16 @@ async def poll_transcription_job(client, job):
                     if any(not math.isfinite(float(segment.get(field) or 0)) for field in ("start", "end")):
                         raise ValueError("Invalid segment time")
             except (AttributeError, KeyError, TypeError, ValueError):
-                await asyncio.to_thread(finish_transcription_job, job, error="Invalid transcription result")
+                if await asyncio.to_thread(finish_transcription_job, job, error="Invalid transcription result"):
+                    await clear_transcription_checkpoint(job)
                 return
-            await asyncio.to_thread(finish_transcription_job, job, result, segments)
+            if await asyncio.to_thread(finish_transcription_job, job, result, segments):
+                await clear_transcription_checkpoint(job)
         elif status in {"FAILED", "CANCELLED", "TIMED_OUT"}:
-            await asyncio.to_thread(
+            if await asyncio.to_thread(
                 finish_transcription_job, job, error="Transcription provider could not process the audio"
-            )
+            ):
+                await clear_transcription_checkpoint(job)
     except Exception as error:
         logger.warning("Could not check transcription %s (%s)", job["transcription_id"], type(error).__name__)
 
@@ -857,6 +909,16 @@ async def poll_transcription_jobs(client):
         except Exception as error:
             logger.warning("Could not check pending transcriptions (%s)", type(error).__name__)
         await asyncio.sleep(5)
+
+
+@app.post("/transcriptions/{transcription_id}/cancel", status_code=202)
+def cancel_transcription(transcription_id: UUID, user: dict = Depends(get_current_user)):
+    requested = supabase.rpc("request_transcription_cancel", {
+        "p_transcription_id": str(transcription_id), "p_user_id": user["id"],
+    }).execute().data
+    if not requested:
+        raise HTTPException(409, "This transcription cannot be cancelled")
+    return {"status": "cancelling"}
 
 
 @app.post("/upload-and-transcribe")
@@ -956,11 +1018,13 @@ async def upload_and_transcribe(
             expiration=21600 if background else 3600,
         )
 
+        checkpoint_enabled = background and CANCELLABLE_JOBS_ENABLED
+        checkpoint_url = generate_checkpoint_upload_url(transcription_id) if checkpoint_enabled else None
         try:
             if background:
                 async with httpx.AsyncClient(timeout=20) as client:
                     provider_submission_started = True
-                    job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit)
+                    job_id = await submit_runpod_job(client, audio_url, language, glossary, identify_speakers, preview_limit, checkpoint_url)
             else:
                 output = await execute_transcription(audio_url, language, glossary, identify_speakers)
         except httpx.HTTPError as error:
@@ -973,7 +1037,7 @@ async def upload_and_transcribe(
 
         if background:
             registered = await asyncio.to_thread(
-                register_transcription_job, transcription_id, user_id, job_id, object_key,
+                register_transcription_job, transcription_id, user_id, job_id, object_key, checkpoint_enabled,
             )
             if not registered:
                 raise HTTPException(status_code=409, detail="Transcription is no longer active")

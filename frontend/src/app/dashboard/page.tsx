@@ -34,6 +34,9 @@ interface Transcription {
   word_count?: number;
   folder_id?: string | null;
   preview_limit_seconds?: number | null;
+  cancellation_available?: boolean;
+  cancel_requested_at?: string | null;
+  cancelled_at?: string | null;
   tags?: Tag[];
 }
 
@@ -97,6 +100,7 @@ export default function DashboardPage() {
   const [newDescription, setNewDescription] = useState("");
   const [newGlossary, setNewGlossary] = useState("");
   const [newColor, setNewColor] = useState("#64748b");
+  const [cancellingId, setCancellingId] = useState("");
   const [busyId, setBusyId] = useState("");
   const hasProcessing = transcriptions.some((item) => item.status === "processing");
   const uploadStatus = uploadReceipt && (
@@ -207,7 +211,14 @@ export default function DashboardPage() {
         ]);
         if (history.ok) {
           const { transcriptions: items } = await history.json();
-          if (active && Array.isArray(items)) setTranscriptions(items);
+          if (active && Array.isArray(items)) {
+            setTranscriptions(items);
+            const byId = new Map<string, Transcription>(items.map((item: Transcription) => [item.id, item]));
+            setGroupResult((current) => current && {
+              ...current,
+              items: current.items.map((item) => byId.get(item.id) ?? item),
+            });
+          }
         }
         if (consumption.ok) {
           const usage = await consumption.json();
@@ -276,6 +287,26 @@ export default function DashboardPage() {
       setUploading(false);
     }
     await loadDashboard();
+  }
+
+  async function handleCancel(item: Transcription) {
+    if (cancellingId || !await dialogs.confirm({
+      message: t("Se detendrá la transcripción. Se guardará el texto disponible y solo se cobrarán los segundos de audio guardados."),
+      label: t("Cancelar transcripción"),
+    })) return;
+    setCancellingId(item.id);
+    try {
+      await requestJson(`/transcriptions/${item.id}/cancel`, { method: "POST" });
+      const markCancelling = (row: Transcription) =>
+        row.id === item.id && row.status === "processing"
+          ? { ...row, cancel_requested_at: new Date().toISOString() } : row;
+      setTranscriptions((rows) => rows.map(markCancelling));
+      setGroupResult((current) => current && { ...current, items: current.items.map(markCancelling) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("No se pudo cancelar la transcripción."));
+    } finally {
+      setCancellingId("");
+    }
   }
 
   async function handleDelete(id: string) {
@@ -438,18 +469,22 @@ export default function DashboardPage() {
     return new Date(date).toLocaleDateString(locale === "en" ? "en-US" : "es-ES", { day: "2-digit", month: "short", year: "numeric" });
   }
   function getStatus(item: Transcription): { label: string; className: string; icon: IconName } {
+    if (item.cancelled_at) return { label: t(item.status === "completed" ? "Cancelada con avance" : "Cancelada"), className: "bg-tint-amber-50 text-copy-amber-700 border-edge-amber-100", icon: "clock" };
+    if (item.status === "processing" && item.cancel_requested_at) return { label: t("Cancelando..."), className: "bg-tint-amber-50 text-copy-amber-700 border-edge-amber-100", icon: "clock" };
     if (item.status === "completed") return { label: t("Completado"), className: "bg-tint-emerald-50 text-copy-emerald-700 border-edge-emerald-100", icon: "check" };
     if (item.status === "processing") return { label: t("Procesando"), className: "bg-tint-amber-50 text-copy-amber-700 border-edge-amber-100", icon: "clock" };
     return { label: t("Error"), className: "bg-tint-red-50 text-copy-red-700 border-edge-red-100", icon: "alert" };
   }
 
-  const completed = transcriptions.filter((x) => x.status === "completed").length;
+  const cancelled = transcriptions.filter((x) => x.cancelled_at || x.status === "cancelled").length;
+  const completed = transcriptions.filter((x) => x.status === "completed" && !x.cancelled_at).length;
   const processing = transcriptions.filter((x) => x.status === "processing").length;
-  const failed = transcriptions.filter((x) => x.status === "failed").length;
+  const failed = transcriptions.filter((x) => x.status === "failed" && !x.cancelled_at).length;
   const transcriptionStats: { label: string; value: number; color: string; bg: string; icon: IconName }[] = [
     { label: "Total de audios", value: transcriptions.length, color: "text-copy-indigo-600", bg: "bg-tint-indigo-50", icon: "wave" },
     { label: "Completados", value: completed, color: "text-copy-emerald-600", bg: "bg-tint-emerald-50", icon: "check" },
     { label: "En proceso", value: processing, color: "text-copy-amber-600", bg: "bg-tint-amber-50", icon: "clock" },
+    { label: "Cancelados", value: cancelled, color: "text-copy-600", bg: "bg-tint-slate-100", icon: "close" },
     { label: "Con errores", value: failed, color: "text-copy-red-600", bg: "bg-tint-red-50", icon: "alert" },
   ];
 
@@ -577,13 +612,14 @@ export default function DashboardPage() {
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_224px] xl:grid-cols-[minmax(0,1fr)_248px]">
             <div className="min-w-0 space-y-5">
               <section className="min-w-0 rounded-2xl border border-edge-indigo-200 bg-gradient-to-br from-tint-indigo-50 to-surface p-4 shadow-sm sm:p-6">
-                <div className="mb-4 flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint-indigo-50 text-copy-indigo-600"><Icon name="upload" size={18} /></div><div><h2 className="text-lg font-bold sm:text-xl">{t("Nueva transcripción")}</h2><p className="mt-0.5 text-xs text-copy-500 sm:text-sm">{t("Selecciona un archivo de audio para convertirlo en texto.")}</p></div></div>
                 {availableSeconds !== null && (
                   <p className="mb-3 text-sm text-copy-600">{t("Si el audio supera tu saldo, se transcribirá desde el inicio hasta los minutos disponibles.")}</p>
                 )}
-                <form onSubmit={handleUpload} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <form onSubmit={handleUpload} className="space-y-4" aria-busy={uploading}>
                   <div
-                    className="flex min-w-0 flex-col items-center rounded-xl border border-dashed border-edge-indigo-300 bg-surface/70 px-4 py-5 text-center sm:col-span-2"
+                    className={selectedFile
+                      ? "flex min-w-0 flex-col gap-3 rounded-xl border border-edge-emerald-200 bg-tint-emerald-50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+                      : "flex min-w-0 flex-col items-center gap-2 rounded-xl border border-dashed border-edge-indigo-300 bg-surface/70 px-4 py-5 text-center"}
                     onDragOver={(event) => {
                       event.preventDefault();
                       event.dataTransfer.dropEffect = uploading ? "none" : "copy";
@@ -603,39 +639,82 @@ export default function DashboardPage() {
                       setSelectedFile(file);
                     }}
                   >
-                    <span className="mb-3 text-copy-indigo-600"><Icon name="upload" size={28} /></span>
-                    <p className="mb-3 hidden text-sm font-semibold sm:block">{t("Arrastra tu archivo aquí")}</p>
-                    <input id="audio-file" type="file" accept={audioExtensions.join(",")} aria-label={t("Seleccionar archivo")} disabled={uploading} onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} className="peer sr-only" />
-                    <label htmlFor="audio-file" className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600 peer-focus-visible:ring-offset-2 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-                      {t("Seleccionar archivo")}
+                    {selectedFile ? (
+                      <div className="flex min-w-0 items-center gap-3" role="status">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-copy-emerald-800"><Icon name="wave" size={20} /></span>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1 text-xs font-semibold text-copy-emerald-800">
+                            <Icon name="check" size={14} />{t(uploading ? (backgroundTranscription ? "Subiendo audio..." : "Procesando audio...") : "Audio seleccionado")}
+                          </p>
+                          <p className="break-words text-sm font-semibold text-ink">{selectedFile.name}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="text-copy-indigo-600"><Icon name="upload" size={26} /></span>
+                        <p className="hidden text-sm font-semibold sm:block">{t("Arrastra tu archivo aquí")}</p>
+                      </>
+                    )}
+                    <input id="audio-file" type="file" accept={audioExtensions.join(",")} disabled={uploading}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (!file) return;
+                        setError("");
+                        setSelectedFile(file);
+                      }} className="peer sr-only" />
+                    <label htmlFor="audio-file" className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600 peer-disabled:pointer-events-none peer-disabled:opacity-50 ${selectedFile
+                      ? "border border-edge-emerald-200 bg-surface text-copy-emerald-800 sm:self-center"
+                      : "bg-indigo-600 text-white hover:bg-indigo-700"}`}>
+                      <Icon name={selectedFile ? "refresh" : "file"} size={16} />
+                      {t(selectedFile ? "Reemplazar audio" : "Seleccionar archivo")}
                     </label>
-                    <p className="mt-2 text-xs text-copy-600">MP3, WAV, M4A, FLAC, OGG, MP4</p>
-                    {selectedFile && <p className="mt-2 break-all text-sm font-medium text-copy-700">{selectedFile.name}</p>}
+                    {!selectedFile && <p className="text-xs text-copy-600">MP3, WAV, M4A, FLAC, OGG, MP4</p>}
                   </div>
-                  <div><label htmlFor="transcription-language" className="mb-1.5 block text-xs font-semibold text-copy-600">{t("Idioma")}</label><select id="transcription-language" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={uploading} className="min-h-11 w-full rounded-lg border border-edge-slate-200 bg-surface px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-edge-indigo-100"><option value="es">{t("Español")}</option><option value="en">{t("Inglés")}</option><option value="pt">{t("Portugués")}</option><option value="fr">{t("Francés")}</option><option value="de">{t("Alemán")}</option><option value="it">{t("Italiano")}</option><option value="auto">{t("Automático")}</option></select></div>
-                  <button type="submit" disabled={uploading || !selectedFile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 lg:w-auto">{uploading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t(backgroundTranscription ? "Subiendo audio..." : "Procesando audio...")}</> : <><Icon name="wave" size={17} />{t("Transcribir audio")}</>}</button>
-                </form>
-                {(folders.length > 0 || speakersAvailable) && (
-                  <div className="mt-3 flex flex-wrap items-end gap-4">
-                    {folders.length > 0 && (
-                      <label className="flex flex-col gap-1 text-xs font-semibold text-copy-700">
-                        {t("Carpeta para esta transcripción")}
-                        <select value={uploadFolder ?? (viewMode === "folder" ? selectedGroupId : "")}
-                          onChange={(event) => setUploadFolder(event.target.value)} disabled={uploading}
-                          className="min-h-10 max-w-full rounded-lg border border-edge-slate-200 bg-surface px-2 text-sm">
-                          <option value="">{t("Sin carpeta")}</option>
-                          {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                  <fieldset disabled={uploading} className="min-w-0 rounded-xl border border-edge-slate-200 bg-surface p-3 sm:p-4">
+                    <legend className="px-1 text-sm font-semibold">{t("Opciones de transcripción")}</legend>
+                    <div className={`grid min-w-0 gap-3 ${folders.length > 0 || speakersAvailable ? "sm:grid-cols-2" : ""}`}>
+                      <label className="grid min-w-0 gap-1 text-xs font-semibold text-copy-700">
+                        {t("Idioma")}
+                        <select value={language} onChange={(event) => setLanguage(event.target.value)}
+                          className="min-h-11 w-full rounded-lg border border-edge-slate-200 bg-surface px-3 text-sm">
+                          <option value="es">{t("Español")}</option><option value="en">{t("Inglés")}</option><option value="pt">{t("Portugués")}</option><option value="fr">{t("Francés")}</option><option value="de">{t("Alemán")}</option><option value="it">{t("Italiano")}</option><option value="auto">{t("Automático")}</option>
                         </select>
                       </label>
-                    )}
-                    {speakersAvailable && (
-                      <label className="flex min-h-10 items-center gap-2 text-sm text-copy-700">
-                        <input type="checkbox" checked={identifySpeakers} onChange={(event) => setIdentifySpeakers(event.target.checked)} disabled={uploading} />
-                        {t("Identificar hablantes")}
-                      </label>
-                    )}
+                      {folders.length > 0 && (
+                        <label className="grid min-w-0 gap-1 text-xs font-semibold text-copy-700">
+                          {t("Carpeta para esta transcripción")}
+                          <select value={uploadFolder ?? (viewMode === "folder" ? selectedGroupId : "")}
+                            onChange={(event) => setUploadFolder(event.target.value)}
+                            className="min-h-11 w-full rounded-lg border border-edge-slate-200 bg-surface px-3 text-sm">
+                            <option value="">{t("Sin carpeta")}</option>
+                            {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {speakersAvailable && (
+                        <label className={`flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-edge-indigo-200 bg-tint-indigo-50 px-3 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-60 ${folders.length > 0 ? "sm:col-span-2" : ""}`}>
+                          <span className="shrink-0 text-copy-indigo-600"><Icon name="user" size={18} /></span>
+                          <span className="min-w-0 flex-1">
+                            <span id="identify-speakers-label" className="block text-sm font-semibold">{t("Identificar hablantes")}</span>
+                            <span id="identify-speakers-hint" className="block text-xs text-copy-600">{t("Distingue las voces en la transcripción.")}</span>
+                          </span>
+                          <span className="relative shrink-0">
+                            <input type="checkbox" role="switch" checked={identifySpeakers} onChange={(event) => setIdentifySpeakers(event.target.checked)}
+                              aria-labelledby="identify-speakers-label" aria-describedby="identify-speakers-hint" className="peer sr-only" />
+                            <span aria-hidden="true" className="block h-6 w-10 rounded-full bg-slate-500 transition-colors peer-checked:bg-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600 peer-focus-visible:ring-offset-2 motion-reduce:transition-none" />
+                            <span aria-hidden="true" className="absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4 motion-reduce:transition-none" />
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  </fieldset>
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={uploading || !selectedFile} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                      {uploading ? <><span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />{t(backgroundTranscription ? "Subiendo audio..." : "Procesando audio...")}</> : <><Icon name="wave" size={17} />{t("Transcribir audio")}</>}
+                    </button>
                   </div>
-                )}
+                </form>
                 {uploading && <div className="mt-4"><div className="mb-2 flex flex-col gap-1 text-xs text-copy-500 sm:flex-row sm:justify-between"><span>{t(backgroundTranscription ? "Subiendo audio..." : "Procesando tu archivo...")}</span><span>{t(backgroundTranscription ? "Mantén esta página abierta hasta que termine la subida." : "Esto puede tardar varios minutos.")}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-tint-slate-100"><div className="h-full w-1/2 animate-pulse rounded-full bg-indigo-600" /></div></div>}
                 {needsCredits && (
                   <p role="alert" className="audionet-feedback mt-4 rounded-lg bg-tint-amber-50 px-3 py-2 text-sm text-copy-amber-900">
@@ -663,7 +742,7 @@ export default function DashboardPage() {
                       </Link>
                     </div>
                   )}
-                  {uploadStatus === "failed" && (
+                  {uploadStatus === "failed" && !transcriptions.find((item) => item.id === uploadReceipt?.id)?.cancelled_at && (
                     <p className="audionet-feedback mt-4 rounded-lg bg-tint-red-50 px-3 py-2 text-sm text-copy-red-800">
                       {t("No se pudo transcribir el audio. Revisa su estado en el historial.")}
                     </p>
@@ -867,7 +946,14 @@ export default function DashboardPage() {
                               {item.status === "completed" && <Link href={`/dashboard/${item.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg bg-indigo-700 px-3 text-xs font-semibold text-white hover:bg-indigo-800"><Icon name="eye" size={18} /><span className="sr-only sm:not-sr-only">{t("Ver reporte")}</span></Link>}
                               {item.status === "completed" && <button onClick={() => handleDownload(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="download" size={18} /><span className="sr-only sm:not-sr-only">{t("Descargar")}</span></button>}
                               {item.status === "completed" && <button onClick={() => handleDuplicate(item)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-slate-200 bg-surface px-2 text-xs font-semibold text-copy-700 hover:bg-tint-slate-100"><Icon name="copy" size={18} /><span className="sr-only sm:not-sr-only">{t("Duplicar")}</span></button>}
-                              <button onClick={() => handleDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-red-200 bg-surface px-2 text-xs font-semibold text-copy-red-700 hover:bg-tint-red-50"><Icon name="trash" size={18} /><span className="sr-only sm:not-sr-only">{t("Papelera")}</span></button>
+                              {item.status === "processing" && item.cancellation_available && (
+                                <button type="button" onClick={() => void handleCancel(item)}
+                                  disabled={!!item.cancel_requested_at || !!cancellingId}
+                                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-edge-amber-100 bg-tint-amber-50 px-3 text-xs font-semibold text-copy-amber-900 disabled:opacity-60 sm:min-h-9">
+                                  <Icon name="close" size={16} />{t(item.cancel_requested_at || cancellingId === item.id ? "Cancelando..." : "Cancelar transcripción")}
+                                </button>
+                              )}
+                              {(item.status === "completed" || item.status === "failed" || item.status === "cancelled") && <button onClick={() => handleDelete(item.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 sm:min-h-9 rounded-lg border border-edge-red-200 bg-surface px-2 text-xs font-semibold text-copy-red-700 hover:bg-tint-red-50"><Icon name="trash" size={18} /><span className="sr-only sm:not-sr-only">{t("Papelera")}</span></button>}
                             </>}
                           </div>
                         </article>;

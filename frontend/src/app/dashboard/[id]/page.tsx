@@ -35,6 +35,7 @@ interface Transcription {
   paragraph_count?: number;
   segment_count?: number;
   preview_limit_seconds?: number | null;
+  cancelled_at?: string | null;
   processing_speed?: number;
   segments: Segment[];
 }
@@ -943,6 +944,11 @@ function TranscriptionContent({ id }: { id: string }) {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
           <div className="min-w-0 space-y-5">
+            {data.cancelled_at && (
+              <p className="mb-3 rounded-xl bg-tint-amber-50 p-3 text-sm text-copy-amber-900">
+                {t("Transcripción cancelada. Se conservó el avance disponible al detener el proceso.")}
+              </p>
+            )}
             {!!data.preview_limit_seconds && (
               <p className="mb-3 rounded-xl bg-tint-amber-50 p-3 text-sm text-copy-amber-900">
                 {t("Límite por saldo: primeros {duration} del audio.").replace("{duration}", formatTime(data.preview_limit_seconds))}{" "}

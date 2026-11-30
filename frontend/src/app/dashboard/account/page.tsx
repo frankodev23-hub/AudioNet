@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppHeader from "@/components/AppHeader";
+import { useSiteDialogs } from "@/components/SiteInteractions";
 import Icon from "@/components/Icon";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
-type Movement = { id: number; kind: string; label: string; seconds: number; amount_cents: number; created_at: string };
+const refundLabels = {
+  requested: "Solicitado", in_review: "En revisión", pending: "Pendiente en Square",
+  partial: "Reembolso parcial", completed: "Reembolsado", rejected: "Rechazado", failed: "Reembolso fallido",
+} as const;
+type Movement = { refund?: { status: keyof typeof refundLabels; refunded_cents: number; held_seconds: number; receipt: string | null }; id: number; kind: string; label: string; seconds: number; amount_cents: number; created_at: string };
 type Pack = { id: string; label: string; seconds: number; amount_cents: number };
 type Wallet = {
   mode: "disabled" | "simulated" | "stripe_test" | "stripe_live" | "square_test" | "square_live";
@@ -40,6 +45,7 @@ async function creditRequest(path: string, options: RequestInit = {}) {
     throw new Error("Sesión expirada");
   }
   if (path === "/recharges" && response.status === 503) throw new Error(rechargesUnavailable);
+  if (response.status === 409 && path.endsWith("/refund")) throw new Error("No puedes cancelar esta recarga. Debes tener disponibles todos los minutos comprados.");
   if (!response.ok) throw new Error("No se pudo acceder a tu cuenta de créditos.");
   return response.json();
 }
@@ -50,6 +56,7 @@ function formatDuration(seconds: number) {
 
 export default function AccountPage() {
   const { locale, t } = useLanguage();
+  const dialogs = useSiteDialogs();
   const [wallet, setWallet] = useState<Wallet>();
   const [loading, setLoading] = useState(true);
   const [rechargeOffset, setRechargeOffset] = useState(0);
@@ -85,6 +92,23 @@ export default function AccountPage() {
     });
     return () => controller.abort();
   }, [refresh]);
+
+  const hasOpenRefund = wallet?.recharges.some((entry) =>
+    entry.refund && ["requested", "in_review", "pending"].includes(entry.refund.status));
+
+  useEffect(() => {
+    if (!hasOpenRefund) return;
+    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh(controller.signal, rechargeOffset, usageOffset).catch(() => {});
+      }
+    }, 30_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [hasOpenRefund, rechargeOffset, refresh, usageOffset]);
 
   const hasReservedTime = Boolean(wallet?.reserved_seconds);
   useEffect(() => {
@@ -162,6 +186,25 @@ export default function AccountPage() {
     );
   }
 
+  async function requestRefund(entry: Movement) {
+    if (pending || !await dialogs.confirm({
+      label: t("Solicitar reembolso"),
+      message: t("Se retendrán todos los minutos de esta recarga. AudioNet revisará la solicitud en un plazo de dos días. Si la aprueba, Square devolverá el dinero al medio de pago original. Square suele tardar de 2 a 7 días hábiles y tu banco otros 2 a 7. Puedes seguir el estado en Recargas recientes."),
+    })) return;
+    setPending(`refund-${entry.id}`);
+    setError("");
+    setNotice("");
+    try {
+      await creditRequest(`/recharges/${entry.id}/refund`, { method: "POST" });
+      setNotice("Solicitud de reembolso recibida.");
+      await refresh(undefined, rechargeOffset, usageOffset);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "No se pudo acceder a tu cuenta de créditos.");
+    } finally {
+      setPending(undefined);
+    }
+  }
+
   function history(entries: Movement[], isRecharge: boolean) {
     if (!entries.length) return <p className="mt-4 rounded-xl border border-dashed border-edge-slate-200 bg-tint-slate-50 px-4 py-6 text-center text-sm text-copy-600">{t("Aún no hay movimientos.")}</p>;
     return (
@@ -171,6 +214,20 @@ export default function AccountPage() {
             <div className="min-w-0 flex-1 basis-32">
               <p className="break-words text-sm font-semibold text-copy-800">{isRecharge ? t(entry.label) : entry.label}</p>
               <p className="text-xs text-copy-500">{date.format(new Date(entry.created_at))}</p>
+              {isRecharge && entry.refund && (
+                <div className="mt-2 space-y-1 text-xs text-copy-700">
+                  <strong>{t(refundLabels[entry.refund.status])}</strong>
+                  {entry.refund.refunded_cents > 0 && <p>{t("Monto reembolsado")} · {money.format(entry.refund.refunded_cents / 100)}</p>}
+                  {entry.refund.held_seconds > 0 && <p>{t("Minutos retenidos")} · {formatDuration(entry.refund.held_seconds)}</p>}
+                  {entry.refund.receipt && <Link className="underline" href="/dashboard/soporte">{t("Ver solicitud en soporte")}</Link>}
+                </div>
+              )}
+              {isRecharge && !entry.refund && entry.kind.startsWith("square_") && entry.kind === wallet?.mode && (
+                (wallet?.available_seconds ?? 0) >= entry.seconds
+                  ? <button type="button" disabled={!!pending} onClick={() => void requestRefund(entry)}
+                      className="mt-2 min-h-9 text-sm font-semibold text-copy-indigo-700 underline disabled:opacity-50">{t("Cancelar recarga y solicitar reembolso")}</button>
+                  : <p className="mt-2 text-xs text-copy-500">{t("Para solicitar un reembolso debes tener disponibles todos los minutos de la recarga.")}</p>
+              )}
             </div>
             <div className="shrink-0 text-right">
               <p className={`text-sm font-semibold tabular-nums ${isRecharge ? "text-copy-emerald-700" : "text-copy-700"}`}>
@@ -272,6 +329,7 @@ export default function AccountPage() {
             <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
               <section className="min-w-0 rounded-2xl border border-edge-slate-200 bg-surface p-4 shadow-sm sm:p-6">
                 <h2 className="flex items-center gap-2.5 text-lg font-bold"><span className="grid size-9 place-items-center rounded-lg bg-tint-indigo-50 text-copy-indigo-700"><Icon name="history" /></span>{t("Recargas recientes")}</h2>
+                <Link href="/reembolsos" className="mt-2 inline-block text-sm text-copy-indigo-700 underline">{t("Pagos y reembolsos")}</Link>
                 {history(wallet.recharges, true)}
                 {pagination(true)}
               </section>
