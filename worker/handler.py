@@ -1,3 +1,4 @@
+import time
 import os
 import tempfile
 import logging
@@ -233,7 +234,7 @@ def segments_with_speakers(segments, turns):
             yield row(group[0].start, group[-1].end, "".join(item.word for item in group), speaker)
 
 
-def transcribe_audio(audio_path, language=None, glossary=None, identify_speakers=False, preview_limit=None):
+def transcribe_audio(audio_path, language=None, glossary=None, identify_speakers=False, preview_limit=None, checkpoint_url=None):
     whisper = get_whisper_model()
     audio = decode_audio(audio_path, sampling_rate=16000) if identify_speakers or preview_limit else audio_path
     if preview_limit:
@@ -247,14 +248,42 @@ def transcribe_audio(audio_path, language=None, glossary=None, identify_speakers
         hotwords=", ".join(glossary) if glossary else None,
         word_timestamps=identify_speakers,
     )
-    if identify_speakers:
-        recognized = list(segments)
-        original_segments = list(segments_with_speakers(recognized, speaker_turns(audio))) if recognized else []
-    else:
-        original_segments = [
-            {"start": round(segment.start, 2), "end": round(segment.end, 2), "text": segment.text.strip()}
-            for segment in segments
-        ]
+    recognized = []
+    original_segments = []
+    last_checkpoint = None
+
+    def save_checkpoint(force=False):
+        nonlocal last_checkpoint
+        if not checkpoint_url or not original_segments:
+            return
+        now = time.monotonic()
+        if not force and last_checkpoint is not None and now - last_checkpoint < 2:
+            return
+        last_checkpoint = now
+        try:
+            response = requests.put(checkpoint_url, json={
+                "language": info.language,
+                "duration": max(row["end"] for row in original_segments),
+                "segments": original_segments,
+            }, timeout=3)
+            if not response.ok:
+                logger.warning("Checkpoint upload failed (%s)", response.status_code)
+        except requests.RequestException:
+            logger.warning("Checkpoint upload failed")
+
+    for segment in segments:
+        if identify_speakers:
+            recognized.append(segment)
+        original_segments.append({
+            "start": round(segment.start, 2),
+            "end": round(segment.end, 2),
+            "text": segment.text.strip(),
+        })
+        save_checkpoint()
+    save_checkpoint(force=True)
+    if identify_speakers and recognized:
+        original_segments = list(segments_with_speakers(recognized, speaker_turns(audio)))
+        save_checkpoint(force=True)
 
     # Restaurar cada segmento individualmente.
     original_texts = [
@@ -344,6 +373,7 @@ def handler(job):
                 glossary=data.get("glossary"),
                 identify_speakers=data.get("identify_speakers") is True,
                 preview_limit=preview_limit,
+                checkpoint_url=data.get("checkpoint_upload_url"),
             )
 
             logger.info(

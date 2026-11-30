@@ -6,6 +6,7 @@ import logging
 import math
 import os
 from pathlib import Path
+from urllib.parse import quote
 from uuid import UUID
 
 import av
@@ -219,6 +220,19 @@ def build_credits_router(get_current_user):
             else ["simulated", "stripe_test", "square_test"]
         )
         recharges = movements(recharge_kinds, recharge_offset)
+        square_ids = [row["id"] for row in recharges if row["kind"] in SQUARE_MODES]
+        if square_ids:
+            refunds = supabase.table("audionet_refund_requests").select(
+                "movement_id,receipt,status,held_seconds,refunded_cents,audionet_support_requests(status)"
+            ).in_("movement_id", square_ids).execute().data
+            by_id = {refund["movement_id"]: refund for refund in refunds}
+            for row in recharges:
+                refund = by_id.get(row["id"])
+                if refund:
+                    ticket = refund.pop("audionet_support_requests", None)
+                    if refund["status"] == "requested" and ticket and ticket["status"] != "open":
+                        refund["status"] = "in_review"
+                    row["refund"] = refund
         usage = movements(["transcription"], usage_offset)
         return {
             "mode": CREDITS_MODE,
@@ -231,6 +245,18 @@ def build_credits_router(get_current_user):
             "more_recharges": len(recharges) > 25,
             "more_usage": len(usage) > 25,
         }
+
+    @router.post("/recharges/{movement_id}/refund")
+    def request_refund(movement_id: int, user: dict = Depends(get_current_user)):
+        if CREDITS_MODE not in SQUARE_MODES:
+            raise HTTPException(404, "Refund requests unavailable")
+        receipt = supabase.rpc("an_request_square_refund", {
+            "p_user": user["id"], "p_wallet": CREDIT_WALLET,
+            "p_movement": movement_id, "p_email": user.get("email"),
+        }).execute().data
+        if not receipt:
+            raise HTTPException(409, "No puedes cancelar esta recarga. Debes tener disponibles todos los minutos comprados.")
+        return {"receipt": receipt}
 
     @router.post("/recharges")
     def recharge(data: RechargeRequest, user: dict = Depends(get_current_user)):
@@ -295,6 +321,35 @@ def build_credits_router(get_current_user):
             event = json.loads(body)
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(status_code=400, detail="Invalid Square event") from exc
+        if event.get("merchant_id") != SQUARE_MERCHANT:
+            return {"received": True}
+        if event.get("type") in {"refund.created", "refund.updated"}:
+            refund = (event.get("data") or {}).get("object", {}).get("refund") or {}
+            payment_id = refund.get("payment_id")
+            status = refund.get("status")
+            money = refund.get("amount_money") or {}
+            if (refund.get("location_id") != SQUARE_LOCATION or not payment_id or not refund.get("id")
+                or status not in {"PENDING", "COMPLETED", "REJECTED", "FAILED"}
+                or money.get("currency") != "USD" or type(money.get("amount")) is not int or money["amount"] <= 0):
+                return {"received": True}
+            async with httpx.AsyncClient(timeout=12) as client:
+                response = await client.get(f"{SQUARE_BASE}/v2/payments/{quote(payment_id, safe='')}", headers={
+                    "Authorization": f"Bearer {SQUARE_TOKEN}", "Square-Version": "2026-11-18",
+                })
+                response.raise_for_status()
+            payment = response.json()["payment"]
+            if payment.get("location_id") != SQUARE_LOCATION:
+                return {"received": True}
+            recorded = await run_in_threadpool(lambda: supabase.rpc("an_record_square_refund", {
+                "p_wallet": CREDIT_WALLET, "p_payment": payment_id, "p_order": payment.get("order_id"),
+                "p_refund": refund["id"], "p_status": status, "p_cents": money["amount"],
+            }).execute().data)
+            if not recorded and payment.get("order_id"):
+                order = await run_in_threadpool(lambda: supabase.table("audionet_square_orders").select("order_id")
+                    .eq("wallet", CREDIT_WALLET).eq("order_id", payment["order_id"]).limit(1).execute().data)
+                if order:
+                    raise HTTPException(503, "AudioNet payment not available for refund reconciliation")
+            return {"received": True}
         if event.get("merchant_id") != SQUARE_MERCHANT or event.get("type") not in {
             "payment.created", "payment.updated"
         }:
